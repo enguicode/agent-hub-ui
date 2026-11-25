@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Agent Hub — 16 · Papel y Tinta (Atelier Editorial)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,400&family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #f5f1e8;
+    --paper-card: #fbf9f4;
+    --paper-deep: #ebe4d6;
+    --ink: #171512;
+    --ink-2: #6d675c;
+    --rule: rgba(23, 21, 18, 0.13);
+    --rule-strong: rgba(23, 21, 18, 0.34);
+    --working: #1b7a52;
+    --waiting: #c46d00;
+    --blocked: #c83324;
+    --resting: #7e786d;
+    --blue: #1e64c8;
+    --serif: 'Fraunces', Georgia, serif;
+    --sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --mono: 'IBM Plex Mono', ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    min-height: 100%; background: #dcd6ca; color: var(--ink); font-family: var(--sans);
+    display: flex; align-items: center; justify-content: center; padding: 12px 0;
+  }
+  .shell {
+    position: relative; width: 412px; height: 915px; flex-shrink: 0; overflow: hidden;
+    background: var(--paper);
+    border-radius: 30px; border: 1px solid rgba(23, 21, 18, 0.22);
+    box-shadow: 0 32px 80px rgba(23, 21, 18, 0.26);
+    display: flex; flex-direction: column;
+  }
+  /* Subtle warm paper grain */
+  .shell::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 60; opacity: 0.04;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  @media (max-width: 440px) {
+    html, body { height: 100%; padding: 0; overflow: hidden; }
+    .shell { width: 100vw; height: 100dvh; border-radius: 0; border: none; }
+  }
+  .mono { font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.1em; font-size: 9px; }
+
+  /* Newspaper-grade Masthead */
+  .masthead {
+    padding: 13px 16px 10px; border-bottom: 2px solid var(--ink);
+    display: flex; align-items: baseline; justify-content: space-between; flex-shrink: 0;
+    background: var(--paper);
+  }
+  .brand-serif { font-family: var(--serif); font-size: 23px; font-weight: 600; letter-spacing: -0.02em; }
+  .mast-right { display: flex; align-items: center; gap: 10px; }
+  .ink-link {
+    background: none; border: none; color: var(--ink); font-family: var(--mono);
+    font-size: 9px; letter-spacing: 0.08em; cursor: pointer; padding: 2px 0;
+    border-bottom: 1px solid var(--rule-strong);
+  }
+
+  /* Engraved Ink Sphere Stage (254px) */
+  .engraving-stage {
+    position: relative; height: 254px; flex-shrink: 0;
+    border-bottom: 1px solid var(--rule-strong);
+    background: radial-gradient(circle at 50% 50%, #fbf9f4 0%, #f5f1e8 66%, #ece5d8 100%);
+  }
+  #canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; }
+  .uso-stamp {
+    position: absolute; top: 10px; left: 14px; z-index: 10; cursor: pointer;
+    padding: 4px 8px; background: rgba(251, 249, 244, 0.88); border: 1px solid var(--rule);
+  }
+  .uso-stamp b { font-family: var(--serif); font-size: 13px; color: var(--ink); }
+  .uso-stamp.right { left: auto; right: 14px; text-align: right; }
+
+  /* Wax/Copper Seal '+' Reception Button */
+  .seal-btn {
+    position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%);
+    width: 46px; height: 46px; border-radius: 50%; z-index: 12; cursor: pointer;
+    border: 1.5px solid var(--ink); background: var(--paper-card);
+    color: var(--ink); font-family: var(--serif); font-size: 26px; line-height: 1;
+    display: grid; place-items: center;
+    box-shadow: 0 4px 14px rgba(23, 21, 18, 0.14);
+    transition: transform 0.2s, background 0.2s, color 0.2s;
+  }
+  .seal-btn:hover { background: var(--ink); color: var(--paper); transform: translate(-50%, -50%) scale(1.07); }
+
+  /* Physical Stationery Index Cards (Horizontal Tabs + Urgent Focus) */
+  .index-bar {
+    display: flex; gap: 6px; padding: 9px 14px 8px; overflow-x: auto; scrollbar-width: none;
+    background: var(--paper-deep); border-bottom: 1px solid var(--rule); flex-shrink: 0;
+  }
+  .index-bar::-webkit-scrollbar { display: none; }
+  .idx-tab {
+    flex: 0 0 auto; display: flex; align-items: center; gap: 7px;
+    padding: 7px 11px 7px 8px; border-radius: 10px;
+    background: var(--paper); border: 1px solid var(--rule);
+    color: var(--ink); cursor: pointer; transition: all 0.18s;
+  }
+  .idx-tab.active {
+    background: var(--paper-card); border-color: var(--accent);
+    box-shadow: 0 3px 10px rgba(23, 21, 18, 0.09), inset 0 -2.5px 0 var(--accent);
+  }
+  .tab-name { font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 5px; }
+  .tab-meta { font-size: 7.8px; color: var(--accent); margin-top: 1px; }
+  .unread-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--waiting); }
+
+  /* Serene Crisp Paper Letter-Sheet Conversation */
+  .letter-sheet {
+    flex: 1; min-height: 0; display: flex; flex-direction: column;
+    background: var(--paper-card);
+  }
+  .letter-head {
+    padding: 12px 16px 10px; border-bottom: 1px solid var(--rule);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .lh-title { font-family: var(--serif); font-size: 20px; font-weight: 600; line-height: 1.1; }
+  .energy-ink { display: inline-flex; gap: 3px; align-items: center; }
+  .energy-ink i { width: 6px; height: 6px; border-radius: 50%; border: 1px solid var(--rule-strong); display: block; }
+  .stop-btn {
+    padding: 5px 10px; border: 1px solid var(--blocked); background: rgba(200, 51, 36, 0.07);
+    color: var(--blocked); font-family: var(--mono); font-size: 8px; cursor: pointer; border-radius: 6px;
+  }
+
+  .letter-feed {
+    flex: 1; overflow-y: auto; padding: 13px 16px; display: flex; flex-direction: column; gap: 11px;
+  }
+  .editorial-callout {
+    padding: 12px 14px; border-radius: 4px;
+    background: color-mix(in srgb, var(--accent) 8%, var(--paper));
+    border-left: 3px solid var(--accent);
+  }
+  .ec-quote { font-family: var(--serif); font-size: 17px; line-height: 1.32; color: var(--ink); margin-top: 4px; }
+  .ink-cta {
+    margin-top: 9px; padding: 7px 13px; border: 1px solid var(--working); border-radius: 6px;
+    background: var(--working); color: #fff; font-family: var(--mono); font-size: 8.5px; cursor: pointer;
+  }
+
+  .note-msg {
+    max-width: 90%; padding: 10px 13px; border-radius: 12px; font-size: 13px; line-height: 1.45;
+  }
+  .note-msg.agent { align-self: flex-start; background: var(--paper); border: 1px solid var(--rule); }
+  .note-msg.user { align-self: flex-end; background: #1e1c18; color: #f7f4ec; }
+  .note-msg.queued { border: 1.5px dashed var(--waiting); background: rgba(196, 109, 0, 0.08); color: var(--ink); }
+  .nfoot { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 5px; font-family: var(--mono); font-size: 7.8px; opacity: 0.72; }
+  .cp { background: none; border: none; color: inherit; font: inherit; cursor: pointer; }
+  .ticks.read { color: var(--blue); opacity: 1; }
+  .note-msg.user .ticks.read { color: #7cc0ff; }
+
+  .print-album { display: flex; gap: 8px; margin-top: 8px; }
+  .print-card {
+    width: 102px; padding: 4px 4px 16px; background: #fff; border: 1px solid var(--rule);
+    box-shadow: 0 3px 8px rgba(23,21,18,0.08); position: relative; cursor: pointer;
+  }
+  .print-card span { position: absolute; bottom: 3px; left: 5px; font-family: var(--mono); font-size: 6.8px; color: var(--ink-2); }
+
+  .letter-form {
+    padding: 10px 14px 14px; border-top: 1px solid var(--rule-strong);
+    display: flex; gap: 8px; background: var(--paper);
+  }
+  .letter-in {
+    flex: 1; height: 39px; border-radius: 8px; border: 1px solid var(--rule-strong);
+    background: #fff; color: var(--ink); padding: 0 12px; font-family: var(--sans); font-size: 13px; outline: none;
+  }
+  .letter-send {
+    height: 39px; padding: 0 15px; border-radius: 8px; border: 1px solid var(--ink);
+    background: var(--ink); color: var(--paper); font-family: var(--mono); font-size: 9px; cursor: pointer;
+  }
+
+  /* Light Paper Overlays */
+  .overlay { position: absolute; inset: 0; z-index: 50; background: rgba(23, 21, 18, 0.55); backdrop-filter: blur(8px); display: none; flex-direction: column; justify-content: flex-end; padding: 12px; }
+  .overlay.open { display: flex; }
+  .modal { background: var(--paper-card); border: 1px solid var(--rule-strong); border-radius: 20px; padding: 17px; max-height: 86%; overflow-y: auto; display: flex; flex-direction: column; gap: 11px; color: var(--ink); }
+  .flbl { display: block; color: var(--ink-2); font-size: 8.5px; margin-bottom: 4px; }
+  .fin, .fta { width: 100%; border-radius: 8px; border: 1px solid var(--rule-strong); background: #fff; color: var(--ink); padding: 9px 10px; font-family: var(--sans); font-size: 13px; outline: none; }
+  .fta { min-height: 60px; resize: none; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ch { padding: 5px 10px; border-radius: 6px; border: 1px solid var(--rule-strong); background: var(--paper); color: var(--ink-2); font-family: var(--mono); font-size: 8.5px; cursor: pointer; }
+  .ch.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .e5 { display: grid; grid-template-columns: repeat(5,1fr); gap: 5px; }
+  .e5 button { padding: 7px 2px; border-radius: 6px; border: 1px solid var(--rule-strong); background: var(--paper); color: var(--ink-2); font-family: var(--mono); font-size: 8px; cursor: pointer; }
+  .e5 button.on { background: var(--waiting); color: #fff; border-color: var(--waiting); }
+  .sw-wrap { position: relative; overflow: hidden; border-radius: 10px; margin-bottom: 6px; border: 1px solid var(--rule); }
+  .sw-bg { position: absolute; inset: 0 0 0 auto; display: flex; z-index: 1; }
+  .sw-btn { border: none; padding: 0 10px; font-family: var(--mono); font-size: 8px; color: #fff; cursor: pointer; }
+  .sw-btn.pin { background: #1e64c8; }
+  .sw-btn.ren { background: #c46d00; }
+  .sw-btn.stp { background: #c83324; }
+  .sw-row { position: relative; z-index: 2; display: flex; align-items: center; gap: 9px; padding: 9px 10px; background: var(--paper-card); transition: transform 0.2s ease; cursor: pointer; }
+  .sw-row.open { transform: translateX(-178px); }
+  .toast { position: absolute; top: 54px; left: 50%; transform: translateX(-50%); z-index: 70; padding: 6px 13px; border-radius: 999px; background: var(--ink); color: var(--paper); font-family: var(--mono); font-size: 8.5px; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="toast mono" id="toast"></div>
+
+  <header class="masthead">
+    <div>
+      <span class="brand-serif">Agent Hub</span>
+      <span class="mono" style="color:var(--ink-2);margin-left:6px">ED. 16</span>
+    </div>
+    <div class="mast-right">
+      <button class="ink-link" onclick="openOv('agOv')">AGENDA · 7</button>
+    </div>
+  </header>
+
+  <section class="engraving-stage">
+    <div class="uso-stamp" onclick="showToast('VENTANA 5H: 38% · REINICIO 19:20')">
+      <div class="mono" style="font-size:7.5px;color:var(--ink-2)">VENTANA 5H</div>
+      <b>38%</b> <span class="mono" style="font-size:7.5px;color:var(--working)">19:20</span>
+    </div>
+    <div class="uso-stamp right" onclick="showToast('SEMANA: 61% · REINICIO LUN 09:00')">
+      <div class="mono" style="font-size:7.5px;color:var(--ink-2)">SEMANA</div>
+      <b>61%</b> <span class="mono" style="font-size:7.5px;color:var(--waiting)">LUN</span>
+    </div>
+    <canvas id="canvas"></canvas>
+    <button class="seal-btn" onclick="openOv('recOv')" aria-label="Nuevo encargo">+</button>
+  </section>
+
+  <!-- Stationery Index Tabs -->
+  <nav class="index-bar" id="indexBar"></nav>
+
+  <!-- White Paper Letter Sheet Chat -->
+  <section class="letter-sheet">
+    <div class="letter-head" id="letterHead"></div>
+    <div class="letter-feed" id="letterFeed"></div>
+    <form class="letter-form" id="chatForm">
+      <input class="letter-in" id="chatInput" placeholder="Escribir respuesta…" autocomplete="off">
+      <button class="letter-send" type="submit">ENVIAR</button>
+    </form>
+  </section>
+
+  <!-- Reception Modal -->
+  <div class="overlay" id="recOv">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><div class="mono" style="color:var(--working)">RECEPCIÓN</div><div style="font-family:var(--serif);font-size:21px;font-weight:600">Nuevo encargo</div></div>
+        <button class="ch" onclick="closeOv('recOv')">CERRAR</button>
+      </div>
+      <div><label class="mono flbl">ASUNTO DEL PROYECTO</label><input class="fin" id="rSub" value="Auditar tiempos de respuesta API"></div>
+      <div><label class="mono flbl">TEXTO</label><textarea class="fta" id="rTxt">Medir latencia p95 en los endpoints principales y generar informe breve.</textarea></div>
+      <div><label class="mono flbl">FOTOS Y EQUIPO</label>
+        <div class="chips">
+          <button type="button" class="ch on" onclick="this.classList.toggle('on')">📷 anexo-a.jpg</button>
+          <button type="button" class="ch on" onclick="this.classList.toggle('on')">DOCS</button>
+          <button type="button" class="ch on" onclick="this.classList.toggle('on')">BACKEND</button>
+          <button type="button" class="ch" onclick="this.classList.toggle('on')">GIT</button>
+        </div>
+      </div>
+      <div><label class="mono flbl">CLASE</label>
+        <div class="chips" id="clsP">
+          <button type="button" class="ch" data-v="Apex">APEX</button>
+          <button type="button" class="ch on" data-v="Core">CORE</button>
+          <button type="button" class="ch" data-v="Pulse">PULSE</button>
+          <button type="button" class="ch" data-v="Spark">SPARK</button>
+        </div>
+      </div>
+      <div><label class="mono flbl">ENERGÍA (5 NIVELES)</label>
+        <div class="e5" id="engP">
+          <button type="button" data-l="1">1 MÍN</button>
+          <button type="button" data-l="2">2 BAJO</button>
+          <button type="button" data-l="3">3 MED</button>
+          <button type="button" class="on" data-l="4">4 ALTO</button>
+          <button type="button" data-l="5">5 MÁX</button>
+        </div>
+      </div>
+      <button class="letter-send" style="height:40px;width:100%" id="rLaunch">DESPACHAR ENCARGO</button>
+    </div>
+  </div>
+
+  <!-- Agenda Modal -->
+  <div class="overlay" id="agOv">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><div class="mono" style="color:var(--ink-2)">TOCA UNA FILA PARA ACCIONES</div><div style="font-family:var(--serif);font-size:21px;font-weight:600">Agenda</div></div>
+        <button class="ch" onclick="closeOv('agOv')">CERRAR</button>
+      </div>
+      <div id="agBody"></div>
+    </div>
+  </div>
+</div>
+
+<script src="./mock-data.js"></script>
+<script>
+const C={working:'#1b7a52',waiting:'#c46d00',blocked:'#c83324',resting:'#7e786d',inactive:'#9e988c'};
+const L={working:'TRABAJANDO',waiting:'TE ESPERA',blocked:'BLOQUEADO',resting:'DESCANSO',inactive:'INACTIVO'};
+const agents = window.AGENT_CHAT_ADAPTER.buildAgents();
+let selectedId=window.AGENT_CHAT_ADAPTER.firstAgentId();
+
+function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return Math.abs(h);}
+function spec(id){const h=hash(id);return{sides:3+(h%4),rings:1+((h>>3)%3),dots:2+((h>>6)%5),rot:((h>>10)%60)*Math.PI/180};}
+function svgE(id,col,sz=24){
+  const s=spec(id);let rg='',dt='';const pts=[];
+  for(let r=0;r<s.rings;r++)rg+=`<circle cx="20" cy="20" r="${(16-r*3.2).toFixed(1)}" fill="none" stroke="${col}" stroke-opacity="${(0.4+r*0.2).toFixed(2)}" stroke-width="1"/>`;
+  for(let i=0;i<s.sides;i++){const a=s.rot+i*Math.PI*2/s.sides-Math.PI/2;pts.push(`${(20+Math.cos(a)*9.2).toFixed(1)},${(20+Math.sin(a)*9.2).toFixed(1)}`);}
+  for(let i=0;i<s.dots;i++){const a=s.rot+i*Math.PI*2/s.dots;dt+=`<circle cx="${(20+Math.cos(a)*16).toFixed(1)}" cy="${(20+Math.sin(a)*16).toFixed(1)}" r="1.45" fill="${col}"/>`;}
+  return `<svg width="${sz}" height="${sz}" viewBox="0 0 40 40">${rg}<polygon points="${pts.join(' ')}" fill="${col}" fill-opacity="0.14" stroke="${col}" stroke-width="1.35"/>${dt}</svg>`;
+}
+function drawE(ctx,id,x,y,r,col,al,hi){
+  const s=spec(id);ctx.save();ctx.translate(x,y);ctx.globalAlpha=al;
+  ctx.beginPath();ctx.arc(0,0,r+3,0,Math.PI*2);ctx.fillStyle='#fbf9f4';ctx.fill();
+  ctx.strokeStyle=hi?col:'rgba(23,21,18,0.22)';ctx.lineWidth=hi?1.6:1;ctx.stroke();
+  for(let i=0;i<s.rings;i++){ctx.beginPath();ctx.arc(0,0,r*(1-i*0.2),0,Math.PI*2);ctx.strokeStyle=col;ctx.globalAlpha=al*(0.38+i*0.22);ctx.lineWidth=1;ctx.stroke();}
+  ctx.globalAlpha=al;ctx.beginPath();
+  for(let i=0;i<s.sides;i++){const a=s.rot+i*Math.PI*2/s.sides-Math.PI/2;const px=Math.cos(a)*r*0.58,py=Math.sin(a)*r*0.58;i?ctx.lineTo(px,py):ctx.moveTo(px,py);}
+  ctx.closePath();ctx.fillStyle=col;ctx.globalAlpha=al*0.18;ctx.fill();ctx.globalAlpha=al;ctx.strokeStyle=col;ctx.lineWidth=1.3;ctx.stroke();
+  for(let i=0;i<s.dots;i++){const a=s.rot+i*Math.PI*2/s.dots;ctx.beginPath();ctx.arc(Math.cos(a)*r,Math.sin(a)*r,1.4,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();}
+  ctx.restore();
+}
+function inkDots(n,col){let o='<span class="energy-ink">';for(let i=1;i<=5;i++)o+=`<i style="${i<=n?'background:'+col+';border-color:'+col:''}"></i>`;return o+'</span>';}
+function printSVG(i){const c=i%2?'#1b7a52':'#c46d00';return `<svg viewBox="0 0 96 52" width="100%" height="100%"><rect width="96" height="52" fill="#f2ece0"/><path d="M0 40 Q26 18 48 30 T96 16" fill="none" stroke="${c}" stroke-width="1.6"/><circle cx="${28+i*30}" cy="26" r="5" fill="${c}" fill-opacity="0.22" stroke="${c}"/><path d="M12 46 L30 28 L46 46 M56 46 L72 24 L88 46" fill="none" stroke="#171512" stroke-opacity="0.25"/></svg>`;}
+
+function render(){
+  const order={waiting:0,blocked:1,working:2,resting:3};
+  const list=agents.filter(a=>a.status!=='inactive').sort((a,b)=>order[a.status]-order[b.status]);
+  document.getElementById('indexBar').innerHTML=list.map(a=>{
+    const col=C[a.status];
+    return `<button class="idx-tab ${a.id===selectedId?'active':''}" style="--accent:${col}" onclick="selectAg('${a.id}')">
+      ${svgE(a.id,col,24)}
+      <div style="text-align:left">
+        <div class="tab-name">${a.name}${a.unread?'<i class="unread-dot"></i>':''}</div>
+        <div class="mono tab-meta">${a.unread?'SIN LEER':L[a.status]} · ${a.model}</div>
+      </div>
+    </button>`;
+  }).join('');
+
+  const ag=agents.find(a=>a.id===selectedId)||agents[0];
+  const col=C[ag.status];
+  document.getElementById('letterHead').innerHTML=`
+    <div style="display:flex;align-items:center;gap:10px;min-width:0">
+      ${svgE(ag.id,col,30)}
+      <div style="min-width:0">
+        <div class="lh-title">${ag.name}</div>
+        <div style="display:flex;align-items:center;gap:7px;margin-top:2px">
+          <span class="mono" style="font-size:8px;color:${col}">${L[ag.status]} · ${ag.model}</span>
+          ${inkDots(ag.energy,col)}
+        </div>
+      </div>
+    </div>
+    ${ag.status==='working'?`<button class="stop-btn" onclick="interruptAg('${ag.id}')">INTERRUMPIR</button>`:`<span class="mono" style="font-size:8px;color:var(--ink-2)">${ag.energy}/5</span>`}`;
+
+  let html='';
+  if(ag.notice){
+    html+=`<div class="editorial-callout" style="--accent:${col}">
+      <div class="mono" style="font-size:8px;color:${col}">◆ ${ag.notice.tag}</div>
+      <div class="ec-quote">${ag.notice.text}</div>
+      ${ag.notice.perm?`<button class="ink-cta" onclick="approvePerm('${ag.id}')">AUTORIZAR FIRMA ✓</button>`:''}
+    </div>`;
+  }
+  html+=ag.messages.map(m=>{
+    const tk=m.ticks==='sending'?'◔':m.ticks==='sent'?'✓':m.ticks==='delivered'?'✓✓':m.ticks==='read'?'✓✓':'';
+    const alb=m.album?`<div class="print-album">${m.album.map((l,i)=>`<div class="print-card" onclick="showToast('LÁMINA: ${l}')">${printSVG(i)}<span>${l}</span></div>`).join('')}</div>`:'';
+    return `<div class="note-msg ${m.from} ${m.queued?'queued':''}">
+      ${m.queued?'<div class="mono" style="font-size:7.5px;color:var(--waiting);margin-bottom:3px">EN COLA MIENTRAS TRABAJA</div>':''}
+      <div>${m.text}</div>${alb}
+      <div class="nfoot">
+        <button class="cp" onclick="copyTxt('${m.text.replace(/'/g,"\\'")}')">COPIAR</button>
+        <span>${m.time}</span>
+        ${tk?`<span class="ticks ${m.ticks==='read'?'read':''}">${tk}</span>`:''}
+      </div>
+    </div>`;
+  }).join('');
+  const feed=document.getElementById('letterFeed');
+  feed.innerHTML=html;feed.scrollTop=feed.scrollHeight;
+  document.getElementById('chatInput').placeholder=ag.status==='working'?`Encolar nota para ${ag.name}…`:`Responder a ${ag.name}…`;
+
+  const groups=[
+    ['ANCLADOS',agents.filter(a=>a.pinned)],
+    ['NECESITAN ATENCIÓN',agents.filter(a=>!a.pinned&&(a.status==='waiting'||a.status==='blocked'))],
+    ['TRABAJANDO',agents.filter(a=>!a.pinned&&a.status==='working')],
+    ['TERMINADOS (24H)',agents.filter(a=>!a.pinned&&a.status==='resting')],
+    ['INACTIVOS',agents.filter(a=>!a.pinned&&a.status==='inactive')]
+  ];
+  document.getElementById('agBody').innerHTML=groups.filter(g=>g[1].length).map(([t,items])=>`
+    <div class="mono" style="font-size:8px;color:var(--ink-2);margin:6px 0 4px">${t} (${items.length})</div>
+    ${items.map(a=>`<div class="sw-wrap">
+      <div class="sw-bg">
+        <button class="sw-btn pin" onclick="actPin('${a.id}')">${a.pinned?'QUITAR':'ANCLAR'}</button>
+        <button class="sw-btn ren" onclick="actRen('${a.id}')">RENOMBRAR</button>
+        <button class="sw-btn stp" onclick="actStop('${a.id}')">PARAR</button>
+      </div>
+      <div class="sw-row" onclick="toggleSw(this)" ondblclick="closeOv('agOv');selectAg('${a.id}')">
+        ${svgE(a.id,C[a.status],24)}
+        <div style="flex:1;min-width:0">
+          <div style="font-size:13px;font-weight:600">${a.name}</div>
+          <div style="font-size:10.5px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${a.model.toUpperCase()} · ${a.energy}/5 · ${a.task}</div>
+        </div>
+        <span class="mono" style="font-size:8px;color:var(--ink-2)">⇄</span>
+      </div>
+    </div>`).join('')}
+  `).join('');
+}
+
+function selectAg(id){selectedId=id;const a=agents.find(x=>x.id===id);if(a&&a.unread)a.unread=false;render();}
+function approvePerm(id){const a=agents.find(x=>x.id===id);a.status='working';a.notice=null;a.task='Publicando versión 2.4 en /srv/releases/v2.4';a.messages.push({from:'user',text:'Autorización concedida.',time:'Ahora',ticks:'read'});render();showToast('PERMISO CONCEDIDO');}
+function interruptAg(id){const a=agents.find(x=>x.id===id);a.status='waiting';a.notice={tag:'INTERRUMPIDO',text:'Ejecución detenida en punto seguro.'};render();showToast('INTERRUMPIDO');}
+function toggleSw(el){const w=el.classList.contains('open');document.querySelectorAll('.sw-row.open').forEach(r=>r.classList.remove('open'));if(!w)el.classList.add('open');}
+function actPin(id){const a=agents.find(x=>x.id===id);a.pinned=!a.pinned;render();}
+function actRen(id){const a=agents.find(x=>x.id===id);const n=prompt('Renombrar:',a.name);if(n&&n.trim()){a.name=n.trim();render();}}
+function actStop(id){const a=agents.find(x=>x.id===id);a.status='resting';a.notice=null;a.task='Parado desde Agenda';render();}
+function copyTxt(t){if(navigator.clipboard)navigator.clipboard.writeText(t).catch(()=>{});showToast('COPIADO');}
+function openOv(id){document.getElementById(id).classList.add('open');}
+function closeOv(id){document.getElementById(id).classList.remove('open');}
+
+document.getElementById('chatForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const inp=document.getElementById('chatInput'),txt=inp.value.trim();if(!txt)return;
+  const ag=agents.find(a=>a.id===selectedId);
+  const msg={from:'user',text:txt,time:'Ahora',ticks:'sending',queued:ag.status==='working'};
+  ag.messages.push(msg);inp.value='';
+  if(ag.status==='waiting'){ag.status='working';ag.notice=null;ag.task='Ejecutando tu indicación';}
+  render();
+  setTimeout(()=>{msg.ticks='sent';render();},300);
+  setTimeout(()=>{msg.ticks='delivered';render();},700);
+  setTimeout(()=>{msg.ticks='read';render();},1200);
+});
+document.querySelectorAll('#clsP .ch').forEach(b=>b.onclick=()=>{document.querySelectorAll('#clsP .ch').forEach(x=>x.classList.remove('on'));b.classList.add('on');});
+document.querySelectorAll('#engP button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#engP button').forEach(x=>x.classList.remove('on'));b.classList.add('on');});
+document.getElementById('rLaunch').onclick=()=>{
+  const name=document.getElementById('rSub').value.trim()||'Nuevo encargo';
+  const txt=document.getElementById('rTxt').value.trim();
+  const model=document.querySelector('#clsP .on')?.dataset.v||'Core';
+  const energy=Number(document.querySelector('#engP .on')?.dataset.l||4);
+  const id=name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+agents.length;
+  agents.push({id,name,status:'working',pinned:false,model,energy,task:txt,angle:Math.random()*6.2,speed:0.32,messages:[{from:'user',text:txt,time:'Ahora',ticks:'read'}]});
+  closeOv('recOv');selectAg(id);showToast('ENCARGO DESPACHADO');
+};
+let tt;function showToast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2000);}
+
+/* Ink-Engraving Stippled Fibonacci Globe on Warm Cream Paper */
+const canvas=document.getElementById('canvas'),ctx=canvas.getContext('2d');
+const N=1000,gA=Math.PI*(3-Math.sqrt(5)),pts=[];
+for(let i=0;i<N;i++){const y=1-(i/(N-1))*2,r=Math.sqrt(Math.max(0,1-y*y)),th=gA*i;pts.push({x:Math.cos(th)*r,y,z:Math.sin(th)*r});}
+let hits=[];
+canvas.addEventListener('click',e=>{
+  const r=canvas.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;
+  for(const h of hits){if(Math.hypot(mx-h.x,my-h.y)<=h.r+9){selectAg(h.id);return;}}
+});
+function proj(a,rx,ry,tilt,cx,cy){const lx=Math.cos(a)*rx,ly=Math.sin(a)*ry,cT=Math.cos(tilt),sT=Math.sin(tilt);return{x:cx+lx*cT-ly*sT,y:cy+lx*sT+ly*cT,z:Math.sin(a)};}
+function sizeC(){const dpr=Math.min(window.devicePixelRatio||1,2);canvas.width=Math.round(canvas.clientWidth*dpr);canvas.height=Math.round(canvas.clientHeight*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);}
+sizeC();
+
+let lt=performance.now();
+function loop(now){
+  const dt=Math.min(0.05,(now-lt)/1000);lt=now;const t=now/1000;
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  ctx.clearRect(0,0,w,h);
+
+  const cx=w*0.5,cy=h*0.52;
+  const sphereR=72*(1+0.025*Math.sin(t*1.15));
+
+  // Fine copperplate compass circle
+  ctx.beginPath();ctx.arc(cx,cy,98,0,Math.PI*2);ctx.strokeStyle='rgba(23,21,18,0.08)';ctx.lineWidth=1;ctx.stroke();
+
+  const aRx=162,aRy=46,rRx=188,rRy=68;
+  ctx.save();ctx.translate(cx,cy);ctx.rotate(0.08);ctx.beginPath();ctx.setLineDash([2.5,5.5]);ctx.ellipse(0,0,rRx,rRy,0,0,Math.PI*2);ctx.strokeStyle='rgba(126,120,109,0.34)';ctx.stroke();ctx.restore();
+  ctx.save();ctx.translate(cx,cy);ctx.rotate(-0.15);ctx.beginPath();ctx.ellipse(0,0,aRx,aRy,0,0,Math.PI*2);ctx.strokeStyle='rgba(23,21,18,0.22)';ctx.stroke();ctx.restore();
+
+  const orb=[];
+  for(const ag of agents){
+    if(ag.status==='inactive')continue;
+    ag.angle=(ag.angle+ag.speed*dt)%(Math.PI*2);
+    const isR=ag.status==='resting';
+    const p=isR?proj(ag.angle,rRx,rRy,0.08,cx,cy):proj(ag.angle,aRx,aRy,-0.15,cx,cy);
+    orb.push({ag,isR,...p});
+  }
+  hits=[];
+  function drawO(o){
+    const {ag,isR,x,y,z}=o,col=C[ag.status],back=z<0,hi=ag.id===selectedId;
+    const al=isR?(back?0.28:0.65):(back?0.36:0.98);
+    const rad=(isR?9:12.5)*(back?0.82:0.95+z*0.14)*(hi?1.12:1);
+    if(ag.status==='working'){
+      ctx.save();
+      for(let s=1;s<=18;s++){
+        const p1=proj(ag.angle-(s-1)*0.032,aRx,aRy,-0.15,cx,cy),p2=proj(ag.angle-s*0.032,aRx,aRy,-0.15,cx,cy);
+        ctx.beginPath();ctx.moveTo(p1.x,p1.y);ctx.lineTo(p2.x,p2.y);
+        ctx.strokeStyle=col;ctx.globalAlpha=(1-s/18)*0.55*al;ctx.lineWidth=(1-s/18)*2.8;ctx.stroke();
+      }ctx.restore();
+    }
+    if(ag.status==='waiting'||ag.status==='blocked'){
+      for(let r=0;r<2;r++){const ph=(t*0.85+r*0.5)%1;ctx.beginPath();ctx.arc(x,y,rad+ph*22,0,Math.PI*2);ctx.strokeStyle=col;ctx.globalAlpha=(1-ph)*0.65*al;ctx.lineWidth=1.4;ctx.stroke();}
+      ctx.globalAlpha=1;
+    }
+    drawE(ctx,ag.id,x,y,rad,col,al,hi);
+    if(ag.unread){ctx.beginPath();ctx.arc(x+rad*0.85,y-rad*0.85,3.2,0,Math.PI*2);ctx.fillStyle='#c46d00';ctx.fill();}
+    ctx.save();ctx.globalAlpha=al;ctx.font=`600 ${isR?8.5:9.5}px "Plus Jakarta Sans",sans-serif`;ctx.fillStyle=hi?'#171512':'#575147';ctx.textAlign='center';ctx.fillText(ag.name,x,y+rad+13);ctx.restore();
+    hits.push({id:ag.id,x,y,r:rad+5});
+  }
+  orb.filter(o=>o.z<0).forEach(drawO);
+  const ry=t*0.19,rx=0.25,cY=Math.cos(ry),sY=Math.sin(ry),cX=Math.cos(rx),sX=Math.sin(rx),fov=340;
+  for(let i=0;i<N;i++){
+    const p=pts[i],x1=p.x*cY-p.z*sY,z1=p.x*sY+p.z*cY,y2=p.y*cX-z1*sX,z2=p.y*sX+z1*cX;
+    const persp=fov/(fov-z2*sphereR),d=(z2+1)*0.5;
+    ctx.fillStyle=`rgba(23,21,18,${(0.08+d*0.74).toFixed(2)})`;
+    ctx.beginPath();ctx.arc(cx+x1*sphereR*persp,cy+y2*sphereR*persp,(0.4+d*1.25)*persp,0,Math.PI*2);ctx.fill();
+  }
+  orb.filter(o=>o.z>=0).forEach(drawO);
+  requestAnimationFrame(loop);
+}
+render();
+requestAnimationFrame(loop);
+window.AGENT_CHAT_ADAPTER.applyUsageToDOM();
+</script>
+</body>
+</html>

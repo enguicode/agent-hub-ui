@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Agent Hub — 17 · Consola Industrial (Rams / TE)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --chassis: #e3e5e8;
+    --chassis-dark: #cfd2d7;
+    --key: #f5f6f8;
+    --oled: #131518;
+    --oled-ink: #f0f2f5;
+    --ink: #1b1d21;
+    --sub: #656a73;
+    --orange: #ff4d00;
+    --working: #00d27a;
+    --waiting: #ff5a00;
+    --blocked: #e6263f;
+    --resting: #7c828d;
+    --blue: #3898ff;
+    --sans: 'DM Sans', system-ui, sans-serif;
+    --mono: 'Space Mono', ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    min-height: 100%; background: #bfc3ca; color: var(--ink); font-family: var(--sans);
+    display: flex; align-items: center; justify-content: center; padding: 12px 0;
+  }
+  /* Machined Anodized Aluminum Handheld Chassis */
+  .shell {
+    position: relative; width: 412px; height: 915px; flex-shrink: 0; overflow: hidden;
+    background: linear-gradient(180deg, #eceef0 0%, #e1e3e7 55%, #d6d9df 100%);
+    border-radius: 28px;
+    border: 1.5px solid #ffffff;
+    box-shadow: 0 34px 90px rgba(25, 28, 34, 0.36), inset 0 -4px 10px rgba(0, 0, 0, 0.08);
+    display: flex; flex-direction: column; padding: 14px 14px 14px; gap: 11px;
+  }
+  @media (max-width: 440px) {
+    html, body { height: 100%; padding: 0; overflow: hidden; }
+    .shell { width: 100vw; height: 100dvh; border-radius: 0; border: none; }
+  }
+  .mono { font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.09em; font-size: 9px; }
+
+  /* Silkscreened Top Plate + Speaker Grille + Analog VU Usage */
+  .top-plate {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0;
+  }
+  .model-stamp { display: flex; align-items: center; gap: 8px; }
+  .speaker-dots {
+    display: grid; grid-template-columns: repeat(4, 3px); gap: 3px;
+  }
+  .speaker-dots i { width: 3px; height: 3px; border-radius: 50%; background: #8e939d; display: block; }
+  .vu-rack { display: flex; gap: 8px; align-items: center; }
+  .vu-meter {
+    padding: 4px 8px; border-radius: 6px; background: var(--chassis-dark);
+    box-shadow: inset 0 1px 2px rgba(0,0,0,0.16); cursor: pointer;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .vu-bar { width: 28px; height: 5px; background: #b4b8c0; border-radius: 2px; overflow: hidden; }
+  .vu-bar span { display: block; height: 100%; background: var(--ink); }
+  .vu-bar.or span { background: var(--orange); }
+
+  /* Recessed Dark OLED Orbital Screen (232px) */
+  .oled-window {
+    position: relative; height: 232px; flex-shrink: 0; border-radius: 16px; overflow: hidden;
+    background: radial-gradient(circle at 50% 50%, #1d2128 0%, #111317 75%, #0c0d10 100%);
+    border: 2px solid #2b2e35;
+    box-shadow: inset 0 4px 16px rgba(0, 0, 0, 0.85), 0 1px 0 #ffffff;
+  }
+  #canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; }
+  .oled-stamp {
+    position: absolute; top: 9px; left: 11px; right: 11px; z-index: 10;
+    display: flex; justify-content: space-between; pointer-events: none;
+    color: rgba(240, 242, 245, 0.65); font-size: 8px;
+  }
+  /* Physical Orange '+' Hardware Button centered on OLED */
+  .hw-plus {
+    position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%);
+    width: 44px; height: 44px; border-radius: 50%; z-index: 12; cursor: pointer;
+    border: 2px solid #ff7d47; background: var(--orange); color: #fff;
+    font-family: var(--mono); font-size: 24px; font-weight: 700; line-height: 1;
+    display: grid; place-items: center;
+    box-shadow: 0 5px 14px rgba(0,0,0,0.55), inset 0 2px 3px rgba(255,255,255,0.45);
+    transition: transform 0.12s ease;
+  }
+  .hw-plus:active { transform: translate(-50%, -50%) scale(0.92); }
+
+  /* Physical Tactile Keycap Selector Grid (2x2 + Rest/Agenda Bar) */
+  .keybed { display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; }
+  .key-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .keycap {
+    position: relative; min-width: 0; padding: 10px 10px 9px; border-radius: 12px; text-align: left;
+    background: var(--key); border: 1px solid #ffffff; cursor: pointer;
+    box-shadow: 0 4px 0 #bfc3cb, 0 6px 12px rgba(0, 0, 0, 0.1);
+    transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.15s;
+  }
+  .keycap:active, .keycap.active {
+    transform: translateY(2px);
+    box-shadow: 0 2px 0 #aeb3bc, 0 3px 6px rgba(0, 0, 0, 0.08);
+  }
+  .keycap.active { background: #ffffff; outline: 2px solid var(--accent); outline-offset: -2px; }
+  .k-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px; }
+  .k-led {
+    width: 8px; height: 8px; border-radius: 50%; background: var(--accent);
+    box-shadow: 0 0 8px var(--accent);
+  }
+  .k-name { font-size: 13px; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .k-sub { font-size: 10px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+  .k-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
+  .seg-bars { display: inline-flex; gap: 2px; }
+  .seg-bars i { width: 7px; height: 4px; background: #cfd3da; display: block; border-radius: 1px; }
+
+  .aux-keys { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+  .slim-key {
+    padding: 7px 11px; border-radius: 10px; background: var(--key); border: 1px solid #fff;
+    box-shadow: 0 3px 0 #bfc3cb; cursor: pointer; color: var(--ink);
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  }
+  .slim-key.orange { background: var(--orange); color: #fff; border-color: #ff7e47; box-shadow: 0 3px 0 #b83600; }
+  .orange-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--orange); display: inline-block; }
+
+  /* Lower Recessed High-Contrast OLED Comms Display */
+  .comms-oled {
+    flex: 1; min-height: 0; border-radius: 18px; overflow: hidden;
+    background: var(--oled); color: var(--oled-ink); border: 2px solid #2b2e35;
+    box-shadow: inset 0 4px 14px rgba(0, 0, 0, 0.75), 0 1px 0 #ffffff;
+    display: flex; flex-direction: column;
+  }
+  .co-head {
+    padding: 9px 12px 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .co-feed { flex: 1; overflow-y: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .co-alert {
+    padding: 9px 11px; border-radius: 10px;
+    background: color-mix(in srgb, var(--accent) 16%, #191c22);
+    border-left: 3px solid var(--accent); font-size: 12.2px; line-height: 1.38;
+  }
+  .oled-btn {
+    margin-top: 7px; padding: 5px 10px; border-radius: 6px; border: none;
+    background: var(--working); color: #0a1410; font-family: var(--mono); font-weight: 700; font-size: 8.5px; cursor: pointer;
+  }
+  .oled-btn.red { margin-top: 0; background: var(--blocked); color: #fff; }
+  .msg { max-width: 88%; padding: 8px 10px; border-radius: 10px; font-size: 12.2px; line-height: 1.38; }
+  .msg.agent { align-self: flex-start; background: #20242c; border: 1px solid rgba(255,255,255,0.08); }
+  .msg.user { align-self: flex-end; background: #2d333f; border: 1px solid rgba(255,255,255,0.16); }
+  .msg.queued { border: 1px dashed var(--orange); background: rgba(255,77,0,0.12); }
+  .mfoot { display: flex; justify-content: flex-end; gap: 7px; margin-top: 4px; font-family: var(--mono); font-size: 7.5px; color: #8c939e; }
+  .cp { background: none; border: none; color: inherit; font: inherit; cursor: pointer; }
+  .ticks.read { color: var(--blue); }
+  .album { display: flex; gap: 7px; margin-top: 6px; }
+  .aphoto { width: 82px; height: 48px; border-radius: 6px; overflow: hidden; border: 1px solid rgba(255,255,255,0.2); position: relative; cursor: pointer; }
+  .aphoto span { position: absolute; bottom: 2px; left: 4px; font-family: var(--mono); font-size: 6.5px; color: #fff; }
+
+  .co-form {
+    padding: 8px 9px 9px; border-top: 1px solid rgba(255,255,255,0.1);
+    display: flex; gap: 7px; background: #0d0f12;
+  }
+  .co-in {
+    flex: 1; height: 36px; border-radius: 9px; border: 1px solid #2e333c;
+    background: #171a20; color: #fff; padding: 0 10px; font-family: var(--sans); font-size: 12.5px; outline: none;
+  }
+  .co-send {
+    height: 36px; padding: 0 13px; border-radius: 9px; border: none;
+    background: var(--orange); color: #fff; font-family: var(--mono); font-weight: 700; font-size: 9px; cursor: pointer;
+  }
+
+  /* Hardware Overlays */
+  .overlay { position: absolute; inset: 0; z-index: 50; background: rgba(27,29,33,0.68); backdrop-filter: blur(8px); display: none; flex-direction: column; justify-content: flex-end; padding: 12px; }
+  .overlay.open { display: flex; }
+  .modal { background: var(--chassis); border: 1.5px solid #fff; border-radius: 22px; padding: 16px; max-height: 86%; overflow-y: auto; display: flex; flex-direction: column; gap: 11px; color: var(--ink); }
+  .flbl { display: block; color: var(--sub); font-size: 8.5px; margin-bottom: 4px; }
+  .fin, .fta { width: 100%; border-radius: 9px; border: 1px solid #b8bdc6; background: #fff; color: var(--ink); padding: 8px 10px; font-family: var(--sans); font-size: 12.5px; outline: none; }
+  .fta { min-height: 58px; resize: none; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ch { padding: 6px 9px; border-radius: 8px; border: 1px solid #fff; background: var(--key); box-shadow: 0 2px 0 #b8bdc6; color: var(--sub); font-family: var(--mono); font-size: 8.5px; cursor: pointer; }
+  .ch.on { background: var(--ink); color: #fff; border-color: var(--ink); box-shadow: 0 2px 0 #000; }
+  .e5 { display: grid; grid-template-columns: repeat(5,1fr); gap: 5px; }
+  .e5 button { padding: 7px 2px; border-radius: 8px; border: 1px solid #fff; background: var(--key); box-shadow: 0 2px 0 #b8bdc6; color: var(--sub); font-family: var(--mono); font-size: 8px; cursor: pointer; }
+  .e5 button.on { background: var(--orange); color: #fff; border-color: #ff7e47; box-shadow: 0 2px 0 #b83600; }
+  .sw-wrap { position: relative; overflow: hidden; border-radius: 10px; margin-bottom: 6px; border: 1px solid #c5c9d1; }
+  .sw-bg { position: absolute; inset: 0 0 0 auto; display: flex; z-index: 1; }
+  .sw-btn { border: none; padding: 0 10px; font-family: var(--mono); font-size: 8px; color: #fff; cursor: pointer; }
+  .sw-btn.pin { background: #2d333f; }
+  .sw-btn.ren { background: var(--orange); }
+  .sw-btn.stp { background: var(--blocked); }
+  .sw-row { position: relative; z-index: 2; display: flex; align-items: center; gap: 9px; padding: 9px 10px; background: var(--key); transition: transform 0.2s ease; cursor: pointer; }
+  .sw-row.open { transform: translateX(-182px); }
+  .toast { position: absolute; top: 50px; left: 50%; transform: translateX(-50%); z-index: 70; padding: 6px 12px; border-radius: 8px; background: var(--ink); color: #fff; font-family: var(--mono); font-size: 8.5px; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="toast mono" id="toast"></div>
+
+  <!-- Anodized Aluminum Silkscreen Top Plate -->
+  <header class="top-plate">
+    <div class="model-stamp">
+      <div class="speaker-dots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <span class="mono" style="font-weight:700;color:var(--ink)">AGENTS // OP-17</span>
+    </div>
+    <div class="vu-rack">
+      <div class="vu-meter" onclick="showToast('VENTANA 5H: 38% · REINICIO 19:20')">
+        <span class="mono" style="font-size:8px">5H 38%</span>
+        <span class="vu-bar"><span style="width:38%"></span></span>
+      </div>
+      <div class="vu-meter" onclick="showToast('SEMANA: 61% · REINICIO LUN 09:00')">
+        <span class="mono" style="font-size:8px">7D 61%</span>
+        <span class="vu-bar or"><span style="width:61%"></span></span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Recessed OLED Orbital Scope -->
+  <section class="oled-window">
+    <div class="mono oled-stamp">
+      <span id="oledStatus">● 2 ESPERANDO ENTRADA</span>
+      <span>ORB-SCOPE // 1000 PTS</span>
+    </div>
+    <canvas id="canvas"></canvas>
+    <button class="hw-plus" onclick="openOv('recOv')" aria-label="Nuevo encargo">+</button>
+  </section>
+
+  <!-- Tactile Keycap Switchboard -->
+  <section class="keybed">
+    <div class="key-grid" id="keyGrid"></div>
+    <div class="aux-keys">
+      <button class="slim-key" onclick="openOv('restOv')">
+        <span class="mono" style="font-size:8.5px">DESCANSO 24H · PORTAL DOCS</span>
+        <span class="orange-dot" id="restDot"></span>
+      </button>
+      <button class="mono slim-key orange" onclick="openOv('agOv')">AGENDA · 7</button>
+    </div>
+  </section>
+
+  <!-- Recessed OLED Comms Terminal -->
+  <section class="comms-oled">
+    <div class="co-head" id="coHead"></div>
+    <div class="co-feed" id="coFeed"></div>
+    <form class="co-form" id="chatForm">
+      <input class="co-in" id="chatInput" placeholder="Responder al agente…" autocomplete="off">
+      <button class="co-send" type="submit">SEND</button>
+    </form>
+  </section>
+
+  <!-- Reception Modal -->
+  <div class="overlay" id="recOv">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><div class="mono" style="color:var(--orange)">INPUT // RECEPCIÓN</div><div style="font-size:16px;font-weight:700">Nuevo encargo</div></div>
+        <button class="ch" onclick="closeOv('recOv')">ESC</button>
+      </div>
+      <div><label class="mono flbl">ASUNTO</label><input class="fin" id="rSub" value="Benchmark API productos"></div>
+      <div><label class="mono flbl">INSTRUCCIONES</label><textarea class="fta" id="rTxt">Lanzar 500 peticiones concurrentes y comparar latencia p95 tras caché.</textarea></div>
+      <div><label class="mono flbl">FOTOS Y EQUIPO</label>
+        <div class="chips">
+          <button type="button" class="ch on" onclick="this.classList.toggle('on')">📷 carga.png</button>
+          <button type="button" class="ch on" onclick="this.classList.toggle('on')">BENCH</button>
+          <button type="button" class="ch on" onclick="this.classList.toggle('on')">GIT</button>
+          <button type="button" class="ch" onclick="this.classList.toggle('on')">DEPLOY</button>
+        </div>
+      </div>
+      <div><label class="mono flbl">CLASE</label>
+        <div class="chips" id="clsP">
+          <button type="button" class="ch" data-v="Apex">APEX</button>
+          <button type="button" class="ch on" data-v="Core">CORE</button>
+          <button type="button" class="ch" data-v="Pulse">PULSE</button>
+          <button type="button" class="ch" data-v="Spark">SPARK</button>
+        </div>
+      </div>
+      <div><label class="mono flbl">ENERGÍA (5 NIVELES)</label>
+        <div class="e5" id="engP">
+          <button type="button" data-l="1">1</button>
+          <button type="button" data-l="2">2</button>
+          <button type="button" data-l="3">3</button>
+          <button type="button" class="on" data-l="4">4</button>
+          <button type="button" data-l="5">5</button>
+        </div>
+      </div>
+      <button class="co-send" style="height:40px;width:100%" id="rLaunch">DISPARAR ENCARGO</button>
+    </div>
+  </div>
+
+  <!-- Resting Modal -->
+  <div class="overlay" id="restOv">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><div class="mono" style="color:var(--sub)">BANCO 24H</div><div style="font-size:16px;font-weight:700">Descanso</div></div>
+        <button class="ch" onclick="closeOv('restOv')">ESC</button>
+      </div>
+      <div id="restBody"></div>
+    </div>
+  </div>
+
+  <!-- Agenda Modal -->
+  <div class="overlay" id="agOv">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><div class="mono" style="color:var(--sub)">TOCA PARA DESLIZAR</div><div style="font-size:16px;font-weight:700">Agenda completa</div></div>
+        <button class="ch" onclick="closeOv('agOv')">ESC</button>
+      </div>
+      <div id="agBody"></div>
+    </div>
+  </div>
+</div>
+
+<script src="./mock-data.js"></script>
+<script>
+const C={working:'#00d27a',waiting:'#ff5a00',blocked:'#e6263f',resting:'#7c828d',inactive:'#9aa0aa'};
+const L={working:'TRABAJANDO',waiting:'TE ESPERA',blocked:'BLOQUEADO',resting:'DESCANSO',inactive:'INACTIVO'};
+const agents = window.AGENT_CHAT_ADAPTER.buildAgents();
+let selectedId=window.AGENT_CHAT_ADAPTER.firstAgentId();
+
+function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return Math.abs(h);}
+function spec(id){const h=hash(id);return{sides:3+(h%4),rings:1+((h>>3)%3),dots:2+((h>>6)%5),rot:((h>>10)%60)*Math.PI/180};}
+function svgE(id,col,sz=22){
+  const s=spec(id);let rg='',dt='';const pts=[];
+  for(let r=0;r<s.rings;r++)rg+=`<circle cx="20" cy="20" r="${(16-r*3.2).toFixed(1)}" fill="none" stroke="${col}" stroke-opacity="${(0.4+r*0.2).toFixed(2)}" stroke-width="1.1"/>`;
+  for(let i=0;i<s.sides;i++){const a=s.rot+i*Math.PI*2/s.sides-Math.PI/2;pts.push(`${(20+Math.cos(a)*9.2).toFixed(1)},${(20+Math.sin(a)*9.2).toFixed(1)}`);}
+  for(let i=0;i<s.dots;i++){const a=s.rot+i*Math.PI*2/s.dots;dt+=`<circle cx="${(20+Math.cos(a)*16).toFixed(1)}" cy="${(20+Math.sin(a)*16).toFixed(1)}" r="1.45" fill="${col}"/>`;}
+  return `<svg width="${sz}" height="${sz}" viewBox="0 0 40 40">${rg}<polygon points="${pts.join(' ')}" fill="${col}" fill-opacity="0.18" stroke="${col}" stroke-width="1.35"/>${dt}</svg>`;
+}
+function drawE(ctx,id,x,y,r,col,al,hi){
+  const s=spec(id);ctx.save();ctx.translate(x,y);ctx.globalAlpha=al;
+  ctx.beginPath();ctx.arc(0,0,r+2.5,0,Math.PI*2);ctx.fillStyle='#131518';ctx.fill();
+  if(hi){ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.stroke();}
+  for(let i=0;i<s.rings;i++){ctx.beginPath();ctx.arc(0,0,r*(1-i*0.2),0,Math.PI*2);ctx.strokeStyle=col;ctx.globalAlpha=al*(0.35+i*0.22);ctx.lineWidth=1;ctx.stroke();}
+  ctx.globalAlpha=al;ctx.beginPath();
+  for(let i=0;i<s.sides;i++){const a=s.rot+i*Math.PI*2/s.sides-Math.PI/2;const px=Math.cos(a)*r*0.58,py=Math.sin(a)*r*0.58;i?ctx.lineTo(px,py):ctx.moveTo(px,py);}
+  ctx.closePath();ctx.fillStyle=col;ctx.globalAlpha=al*0.24;ctx.fill();ctx.globalAlpha=al;ctx.strokeStyle=col;ctx.lineWidth=1.3;ctx.stroke();
+  for(let i=0;i<s.dots;i++){const a=s.rot+i*Math.PI*2/s.dots;ctx.beginPath();ctx.arc(Math.cos(a)*r,Math.sin(a)*r,1.4,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();}
+  ctx.restore();
+}
+function segs(n,col){let o='<span class="seg-bars">';for(let i=1;i<=5;i++)o+=`<i style="${i<=n?'background:'+col:''}"></i>`;return o+'</span>';}
+function thumb(i){const c=i%2?'#00d27a':'#ff5a00';return `<svg viewBox="0 0 84 50" width="100%" height="100%"><rect width="84" height="50" fill="#1a1d24"/><path d="M0 36 L26 20 L48 30 L84 14" fill="none" stroke="${c}" stroke-width="1.6"/><circle cx="${26+i*24}" cy="24" r="4" fill="${c}"/></svg>`;}
+
+function render(){
+  const order={waiting:0,blocked:1,working:2};
+  const act=agents.filter(a=>['waiting','blocked','working'].includes(a.status)).sort((a,b)=>order[a.status]-order[b.status]).slice(0,4);
+  const urgN=agents.filter(a=>a.status==='waiting'||a.status==='blocked').length;
+  document.getElementById('oledStatus').textContent=urgN?`● ${urgN} ESPERANDO ENTRADA`:'● TODOS EN MARCHA';
+  document.getElementById('oledStatus').style.color=urgN?'#ff5a00':'#00d27a';
+
+  document.getElementById('keyGrid').innerHTML=act.map(a=>{
+    const col=C[a.status];
+    return `<button class="keycap ${a.id===selectedId?'active':''}" style="--accent:${col}" onclick="selectAg('${a.id}')">
+      <div class="k-top">
+        ${svgE(a.id,col,22)}
+        <span class="k-led"></span>
+      </div>
+      <div class="k-name">${a.name}</div>
+      <div class="k-sub">${a.task}</div>
+      <div class="k-foot">
+        <span class="mono" style="font-size:7.8px;color:var(--sub)">${a.model}</span>
+        ${segs(a.energy,col)}
+      </div>
+    </button>`;
+  }).join('');
+
+  document.getElementById('restDot').style.display=agents.some(a=>a.status==='resting'&&a.unread)?'inline-block':'none';
+
+  const ag=agents.find(a=>a.id===selectedId)||agents[0];
+  const col=C[ag.status];
+  document.getElementById('coHead').innerHTML=`
+    <div style="display:flex;align-items:center;gap:8px;min-width:0">
+      ${svgE(ag.id,col,24)}
+      <div style="min-width:0">
+        <div style="font-size:13.5px;font-weight:700">${ag.name}</div>
+        <div class="mono" style="font-size:7.8px;color:${col}">${L[ag.status]} · ${ag.model} · E:${ag.energy}/5</div>
+      </div>
+    </div>
+    ${ag.status==='working'?`<button class="oled-btn red" onclick="interruptAg('${ag.id}')">STOP ■</button>`:`<span class="mono" style="font-size:8px;color:#8c939e">CH-01</span>`}`;
+
+  let html='';
+  if(ag.notice){
+    html+=`<div class="co-alert" style="--accent:${col}">
+      <div class="mono" style="font-size:7.8px;color:${col};margin-bottom:2px">▲ ${ag.notice.tag}</div>
+      <div>${ag.notice.text}</div>
+      ${ag.notice.perm?`<button class="oled-btn" onclick="approvePerm('${ag.id}')">AUTORIZAR PERMISO ✓</button>`:''}
+    </div>`;
+  }
+  html+=ag.messages.map(m=>{
+    const tk=m.ticks==='sending'?'◔':m.ticks==='sent'?'✓':m.ticks==='delivered'?'✓✓':m.ticks==='read'?'✓✓':'';
+    const alb=m.album?`<div class="album">${m.album.map((l,i)=>`<div class="aphoto" onclick="showToast('IMG: ${l}')">${thumb(i)}<span>${l}</span></div>`).join('')}</div>`:'';
+    return `<div class="msg ${m.from} ${m.queued?'queued':''}">
+      ${m.queued?'<div class="mono" style="font-size:7.2px;color:var(--orange);margin-bottom:2px">QUEUED</div>':''}
+      <div>${m.text}</div>${alb}
+      <div class="mfoot">
+        <button class="cp" onclick="copyTxt('${m.text.replace(/'/g,"\\'")}')">COPY</button>
+        <span>${m.time}</span>
+        ${tk?`<span class="ticks ${m.ticks==='read'?'read':''}">${tk}</span>`:''}
+      </div>
+    </div>`;
+  }).join('');
+  const feed=document.getElementById('coFeed');
+  feed.innerHTML=html;feed.scrollTop=feed.scrollHeight;
+  document.getElementById('chatInput').placeholder=ag.status==='working'?`Encolar para ${ag.name}…`:`Responder a ${ag.name}…`;
+
+  document.getElementById('restBody').innerHTML=agents.filter(a=>a.status==='resting').map(a=>`
+    <div class="sw-row" style="margin-bottom:6px;border-radius:10px;border:1px solid #c5c9d1" onclick="closeOv('restOv');selectAg('${a.id}')">
+      ${svgE(a.id,C.resting,24)}
+      <div style="flex:1;min-width:0">
+        <div style="font-size:13px;font-weight:700">${a.name}</div>
+        <div style="font-size:10.5px;color:var(--sub)">${a.model.toUpperCase()} · ${a.task}</div>
+      </div>
+      <span class="mono" style="font-size:8px;color:${a.unread?'var(--orange)':'var(--sub)'}">${a.unread?'SIN LEER':'OK'}</span>
+    </div>`).join('');
+
+  const groups=[
+    ['ANCLADOS',agents.filter(a=>a.pinned)],
+    ['NECESITAN ATENCIÓN',agents.filter(a=>!a.pinned&&(a.status==='waiting'||a.status==='blocked'))],
+    ['TRABAJANDO',agents.filter(a=>!a.pinned&&a.status==='working')],
+    ['TERMINADOS (24H)',agents.filter(a=>!a.pinned&&a.status==='resting')],
+    ['INACTIVOS',agents.filter(a=>!a.pinned&&a.status==='inactive')]
+  ];
+  document.getElementById('agBody').innerHTML=groups.filter(g=>g[1].length).map(([t,items])=>`
+    <div class="mono" style="font-size:8px;color:var(--sub);margin:6px 0 4px">${t} (${items.length})</div>
+    ${items.map(a=>`<div class="sw-wrap">
+      <div class="sw-bg">
+        <button class="sw-btn pin" onclick="actPin('${a.id}')">${a.pinned?'QUITAR':'ANCLAR'}</button>
+        <button class="sw-btn ren" onclick="actRen('${a.id}')">RENOMBRAR</button>
+        <button class="sw-btn stp" onclick="actStop('${a.id}')">PARAR</button>
+      </div>
+      <div class="sw-row" onclick="toggleSw(this)" ondblclick="closeOv('agOv');selectAg('${a.id}')">
+        ${svgE(a.id,C[a.status],22)}
+        <div style="flex:1;min-width:0">
+          <div style="font-size:12.5px;font-weight:700">${a.name}</div>
+          <div style="font-size:10px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${a.model.toUpperCase()} · ${a.energy}/5 · ${a.task}</div>
+        </div>
+        <span class="mono" style="font-size:8px;color:var(--sub)">⇄</span>
+      </div>
+    </div>`).join('')}
+  `).join('');
+}
+
+function selectAg(id){selectedId=id;const a=agents.find(x=>x.id===id);if(a&&a.unread)a.unread=false;render();}
+function approvePerm(id){const a=agents.find(x=>x.id===id);a.status='working';a.notice=null;a.task='Publicando versión 2.4 en /srv/releases/v2.4';a.messages.push({from:'user',text:'Permiso aprobado.',time:'Ahora',ticks:'read'});render();showToast('PERMISO CONCEDIDO');}
+function interruptAg(id){const a=agents.find(x=>x.id===id);a.status='waiting';a.notice={tag:'DETENIDO',text:'Ejecución pausada en punto seguro.'};render();showToast('STOP ENVIADO');}
+function toggleSw(el){const w=el.classList.contains('open');document.querySelectorAll('.sw-row.open').forEach(r=>r.classList.remove('open'));if(!w)el.classList.add('open');}
+function actPin(id){const a=agents.find(x=>x.id===id);a.pinned=!a.pinned;render();}
+function actRen(id){const a=agents.find(x=>x.id===id);const n=prompt('Renombrar:',a.name);if(n&&n.trim()){a.name=n.trim();render();}}
+function actStop(id){const a=agents.find(x=>x.id===id);a.status='resting';a.notice=null;a.task='Parado desde Agenda';render();}
+function copyTxt(t){if(navigator.clipboard)navigator.clipboard.writeText(t).catch(()=>{});showToast('COPIADO');}
+function openOv(id){document.getElementById(id).classList.add('open');}
+function closeOv(id){document.getElementById(id).classList.remove('open');}
+
+document.getElementById('chatForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const inp=document.getElementById('chatInput'),txt=inp.value.trim();if(!txt)return;
+  const ag=agents.find(a=>a.id===selectedId);
+  const msg={from:'user',text:txt,time:'Ahora',ticks:'sending',queued:ag.status==='working'};
+  ag.messages.push(msg);inp.value='';
+  if(ag.status==='waiting'){ag.status='working';ag.notice=null;ag.task='Ejecutando comando';}
+  render();
+  setTimeout(()=>{msg.ticks='sent';render();},300);
+  setTimeout(()=>{msg.ticks='delivered';render();},700);
+  setTimeout(()=>{msg.ticks='read';render();},1200);
+});
+document.querySelectorAll('#clsP .ch').forEach(b=>b.onclick=()=>{document.querySelectorAll('#clsP .ch').forEach(x=>x.classList.remove('on'));b.classList.add('on');});
+document.querySelectorAll('#engP button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#engP button').forEach(x=>x.classList.remove('on'));b.classList.add('on');});
+document.getElementById('rLaunch').onclick=()=>{
+  const name=document.getElementById('rSub').value.trim()||'Nuevo encargo';
+  const txt=document.getElementById('rTxt').value.trim();
+  const model=document.querySelector('#clsP .on')?.dataset.v||'Core';
+  const energy=Number(document.querySelector('#engP .on')?.dataset.l||4);
+  const id=name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+agents.length;
+  agents.push({id,name,status:'working',pinned:false,model,energy,task:txt,angle:Math.random()*6.2,speed:0.34,messages:[{from:'user',text:txt,time:'Ahora',ticks:'read'}]});
+  closeOv('recOv');selectAg(id);showToast('ENCARGO DISPARADO');
+};
+let tt;function showToast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2000);}
+
+/* Crisp Monochrome-White & Signal-Orange OLED Particle Sphere */
+const canvas=document.getElementById('canvas'),ctx=canvas.getContext('2d');
+const N=1000,gA=Math.PI*(3-Math.sqrt(5)),pts=[];
+for(let i=0;i<N;i++){const y=1-(i/(N-1))*2,r=Math.sqrt(Math.max(0,1-y*y)),th=gA*i;pts.push({x:Math.cos(th)*r,y,z:Math.sin(th)*r});}
+let hits=[];
+canvas.addEventListener('click',e=>{
+  const r=canvas.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;
+  for(const h of hits){if(Math.hypot(mx-h.x,my-h.y)<=h.r+9){selectAg(h.id);return;}}
+});
+function proj(a,rx,ry,tilt,cx,cy){const lx=Math.cos(a)*rx,ly=Math.sin(a)*ry,cT=Math.cos(tilt),sT=Math.sin(tilt);return{x:cx+lx*cT-ly*sT,y:cy+lx*sT+ly*cT,z:Math.sin(a)};}
+function sizeC(){const dpr=Math.min(window.devicePixelRatio||1,2);canvas.width=Math.round(canvas.clientWidth*dpr);canvas.height=Math.round(canvas.clientHeight*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);}
+sizeC();
+
+let lt=performance.now();
+function loop(now){
+  const dt=Math.min(0.05,(now-lt)/1000);lt=now;const t=now/1000;
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  ctx.clearRect(0,0,w,h);
+
+  const cx=w*0.5,cy=h*0.52;
+  const sphereR=64*(1+0.025*Math.sin(t*1.2));
+
+  // Crisp oscilloscope crosshair ticks
+  ctx.strokeStyle='rgba(255,255,255,0.06)';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(0,cy);ctx.lineTo(w,cy);ctx.moveTo(cx,0);ctx.lineTo(cx,h);ctx.stroke();
+
+  const aRx=148,aRy=42,rRx=172,rRy=62;
+  ctx.save();ctx.translate(cx,cy);ctx.rotate(0.07);ctx.beginPath();ctx.setLineDash([2,5]);ctx.ellipse(0,0,rRx,rRy,0,0,Math.PI*2);ctx.strokeStyle='rgba(124,130,141,0.32)';ctx.stroke();ctx.restore();
+  ctx.save();ctx.translate(cx,cy);ctx.rotate(-0.14);ctx.beginPath();ctx.ellipse(0,0,aRx,aRy,0,0,Math.PI*2);ctx.strokeStyle='rgba(255,255,255,0.18)';ctx.stroke();ctx.restore();
+
+  const orb=[];
+  for(const ag of agents){
+    if(ag.status==='inactive')continue;
+    ag.angle=(ag.angle+ag.speed*dt)%(Math.PI*2);
+    const isR=ag.status==='resting';
+    const p=isR?proj(ag.angle,rRx,rRy,0.07,cx,cy):proj(ag.angle,aRx,aRy,-0.14,cx,cy);
+    orb.push({ag,isR,...p});
+  }
+  hits=[];
+  function drawO(o){
+    const {ag,isR,x,y,z}=o,col=C[ag.status],back=z<0,hi=ag.id===selectedId;
+    const al=isR?(back?0.24:0.6):(back?0.34:0.98);
+    const rad=(isR?8.5:11.5)*(back?0.82:0.95+z*0.14)*(hi?1.12:1);
+    if(ag.status==='working'){
+      ctx.save();
+      for(let s=1;s<=18;s++){
+        const p1=proj(ag.angle-(s-1)*0.032,aRx,aRy,-0.14,cx,cy),p2=proj(ag.angle-s*0.032,aRx,aRy,-0.14,cx,cy);
+        ctx.beginPath();ctx.moveTo(p1.x,p1.y);ctx.lineTo(p2.x,p2.y);
+        ctx.strokeStyle=col;ctx.globalAlpha=(1-s/18)*0.55*al;ctx.lineWidth=(1-s/18)*3;ctx.stroke();
+      }ctx.restore();
+    }
+    if(ag.status==='waiting'||ag.status==='blocked'){
+      for(let r=0;r<2;r++){const ph=(t*0.85+r*0.5)%1;ctx.beginPath();ctx.arc(x,y,rad+ph*20,0,Math.PI*2);ctx.strokeStyle=col;ctx.globalAlpha=(1-ph)*0.75*al;ctx.lineWidth=1.4;ctx.stroke();}
+      ctx.globalAlpha=1;
+    }
+    drawE(ctx,ag.id,x,y,rad,col,al,hi);
+    if(ag.unread){ctx.beginPath();ctx.arc(x+rad*0.85,y-rad*0.85,3,0,Math.PI*2);ctx.fillStyle='#ff5a00';ctx.fill();}
+    hits.push({id:ag.id,x,y,r:rad+5});
+  }
+  orb.filter(o=>o.z<0).forEach(drawO);
+  const ry=t*0.21,rx=0.25,cY=Math.cos(ry),sY=Math.sin(ry),cX=Math.cos(rx),sX=Math.sin(rx),fov=320;
+  for(let i=0;i<N;i++){
+    const p=pts[i],x1=p.x*cY-p.z*sY,z1=p.x*sY+p.z*cY,y2=p.y*cX-z1*sX,z2=p.y*sX+z1*cX;
+    const persp=fov/(fov-z2*sphereR),d=(z2+1)*0.5;
+    ctx.fillStyle=`rgba(235,238,244,${(0.1+d*0.8).toFixed(2)})`;
+    ctx.beginPath();ctx.arc(cx+x1*sphereR*persp,cy+y2*sphereR*persp,(0.4+d*1.3)*persp,0,Math.PI*2);ctx.fill();
+  }
+  orb.filter(o=>o.z>=0).forEach(drawO);
+  requestAnimationFrame(loop);
+}
+render();
+requestAnimationFrame(loop);
+window.AGENT_CHAT_ADAPTER.applyUsageToDOM();
+</script>
+</body>
+</html>

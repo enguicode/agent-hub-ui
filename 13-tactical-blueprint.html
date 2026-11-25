@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Agent Hub — 13 · Plano Técnico HUD</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg0: #05040f;
+    --bg1: #1c1245;
+    --ink: #ece9ff;
+    --sub: #a29bd6;
+    --working: #5ff2c8;
+    --waiting: #ffc960;
+    --blocked: #ff6b8a;
+    --resting: #8c86b8;
+    --blue: #64b5ff;
+    --grid: rgba(162, 155, 214, 0.08);
+    --cad: rgba(162, 155, 214, 0.28);
+    --sans: 'Space Grotesk', system-ui, sans-serif;
+    --mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    min-height: 100%; background: #020107; color: var(--ink); font-family: var(--sans);
+    display: flex; align-items: center; justify-content: center; padding: 12px 0;
+  }
+  .shell {
+    position: relative; width: 412px; height: 915px; flex-shrink: 0; overflow: hidden;
+    background-color: #05040f;
+    background-image:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px),
+      radial-gradient(ellipse 110% 45% at 50% 18%, rgba(28, 18, 69, 0.92) 0%, rgba(9, 7, 24, 0.85) 50%, #05040f 100%);
+    background-size: 24px 24px, 24px 24px, 100% 100%;
+    border: 1px solid var(--cad);
+    box-shadow: 0 38px 100px rgba(0, 0, 0, 0.9);
+    display: flex; flex-direction: column;
+  }
+  @media (max-width: 440px) {
+    html, body { height: 100%; padding: 0; overflow: hidden; }
+    .shell { width: 100vw; height: 100dvh; border: none; }
+  }
+  .mono { font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.12em; font-size: 9px; }
+
+  /* HUD Telemetry Header */
+  .hud-top {
+    position: relative; z-index: 15; padding: 9px 12px 7px;
+    border-bottom: 1px solid var(--cad);
+    background: rgba(5, 4, 15, 0.72); backdrop-filter: blur(8px);
+    display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-shrink: 0;
+  }
+  .hud-id { display: flex; align-items: center; gap: 7px; }
+  .live-sq { width: 7px; height: 7px; background: var(--working); box-shadow: 0 0 8px var(--working); }
+  .hud-metrics { display: flex; align-items: center; gap: 6px; }
+  .cad-tag {
+    padding: 3px 7px; background: rgba(28, 18, 69, 0.55); border: 1px solid var(--cad);
+    color: var(--ink); font-family: var(--mono); font-size: 8.5px; cursor: pointer;
+    clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+  }
+
+  /* CAD Wireframe Sphere Dome (282px) */
+  .cad-dome {
+    position: relative; height: 282px; flex-shrink: 0;
+    border-bottom: 1px dashed rgba(162, 155, 214, 0.22);
+  }
+  #canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; }
+  .coord-stamp {
+    position: absolute; bottom: 7px; left: 10px; right: 10px; z-index: 9;
+    display: flex; justify-content: space-between; pointer-events: none;
+    color: rgba(162, 155, 214, 0.72); font-size: 7.8px;
+  }
+  /* Hexagonal Glass Reception Button */
+  .hex-reception {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: 52px; height: 48px; z-index: 12; cursor: pointer; border: none;
+    clip-path: polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%);
+    background: rgba(124, 107, 255, 0.34);
+    backdrop-filter: blur(10px);
+    color: var(--ink); font-family: var(--mono); font-size: 24px; font-weight: 400;
+    display: grid; place-items: center;
+    box-shadow: 0 0 28px rgba(95, 242, 200, 0.35);
+    transition: transform 0.2s ease, background 0.2s;
+  }
+  .hex-reception::after {
+    content: ''; position: absolute; inset: 2px;
+    clip-path: polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%);
+    background: rgba(9, 7, 26, 0.72); z-index: -1;
+  }
+  .hex-reception:hover { transform: translate(-50%, -50%) scale(1.08); background: rgba(95, 242, 200, 0.6); }
+
+  /* Chamfered Telemetry Strips (Middle) */
+  .strips-zone {
+    position: relative; z-index: 12; padding: 9px 11px 8px;
+    display: flex; flex-direction: column; gap: 6px; flex-shrink: 0;
+  }
+  .strip-row {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 7px;
+  }
+  .chamfer-card {
+    position: relative; min-width: 0; padding: 8px 10px 8px 12px;
+    background: rgba(15, 11, 38, 0.72); backdrop-filter: blur(14px);
+    clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 11px, 100% 100%, 11px 100%, 0 calc(100% - 11px));
+    border-left: 3px solid var(--accent); cursor: pointer;
+    box-shadow: inset 0 0 0 1px rgba(162, 155, 214, 0.16);
+    transition: background 0.18s;
+  }
+  .chamfer-card.selected {
+    background: color-mix(in srgb, var(--accent) 18%, rgba(16, 12, 42, 0.9));
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+  .cc-top { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
+  .cc-code { font-size: 7.5px; color: var(--accent); }
+  .cc-name { font-size: 12.5px; font-weight: 700; margin: 2px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cc-task { font-size: 10px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cc-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 5px; }
+  .led-bar { display: inline-flex; gap: 2px; }
+  .led-bar i { width: 7px; height: 4px; background: rgba(162, 155, 214, 0.2); display: block; }
+
+  .rest-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    padding: 6px 10px; background: rgba(10, 8, 28, 0.72);
+    border: 1px solid rgba(162, 155, 214, 0.2); cursor: pointer;
+  }
+
+  /* Tactical Comms Log (Chamfered Bottom Sheet) */
+  .comms-log {
+    position: relative; z-index: 14; flex: 1; min-height: 0; margin: 0 10px 10px;
+    background: rgba(10, 8, 26, 0.88); backdrop-filter: blur(20px);
+    clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%, 0 14px);
+    border-top: 2px solid var(--log-accent, #ffc960);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .log-head {
+    padding: 8px 14px 7px; border-bottom: 1px solid rgba(162, 155, 214, 0.18);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .log-feed {
+    flex: 1; overflow-y: auto; padding: 9px 12px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .alert-frame {
+    padding: 8px 10px; border: 1px solid var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, rgba(5, 4, 15, 0.8));
+  }
+  .hw-switch {
+    margin-top: 7px; display: inline-flex; align-items: center; gap: 8px;
+    padding: 5px 10px; border: 1px solid var(--working);
+    background: rgba(95, 242, 200, 0.15); color: var(--working);
+    font-family: var(--mono); font-size: 8.5px; cursor: pointer;
+  }
+  .log-entry {
+    padding: 7px 9px; border-left: 2px solid rgba(162, 155, 214, 0.35);
+    background: rgba(255, 255, 255, 0.025); font-size: 12px; line-height: 1.38;
+  }
+  .log-entry.user { border-left-color: #8b7cff; background: rgba(124, 107, 255, 0.11); }
+  .log-entry.queued { border-left: 2px dashed var(--waiting); background: rgba(255, 201, 96, 0.08); }
+  .le-meta {
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 3px;
+    font-family: var(--mono); font-size: 7.8px; color: var(--sub);
+  }
+  .cp { background: none; border: none; color: inherit; font: inherit; cursor: pointer; }
+  .ticks.read { color: var(--blue); }
+  .cad-album { display: flex; gap: 8px; margin-top: 6px; }
+  .cad-img {
+    width: 88px; height: 50px; border: 1px solid var(--cad); position: relative; cursor: pointer; overflow: hidden;
+  }
+  .cad-img span { position: absolute; bottom: 2px; left: 4px; font-family: var(--mono); font-size: 6.8px; color: var(--ink); }
+
+  /* Guarded Red-Striped Abort/Interrupt Switch */
+  .abort-btn {
+    padding: 4px 8px; border: 1px solid var(--blocked); color: var(--blocked);
+    font-family: var(--mono); font-size: 8px; cursor: pointer;
+    background: repeating-linear-gradient(-45deg, rgba(255,107,138,0.18), rgba(255,107,138,0.18) 5px, rgba(5,4,15,0.6) 5px, rgba(5,4,15,0.6) 10px);
+  }
+
+  .log-form {
+    padding: 8px 10px 10px; border-top: 1px solid rgba(162, 155, 214, 0.18);
+    display: flex; gap: 6px; background: rgba(5, 4, 15, 0.85);
+  }
+  .log-in {
+    flex: 1; height: 35px; border: 1px solid var(--cad); background: rgba(255, 255, 255, 0.03);
+    color: var(--ink); padding: 0 10px; font-family: var(--mono); font-size: 11px; outline: none;
+  }
+  .log-send {
+    height: 35px; padding: 0 12px; border: 1px solid var(--working);
+    background: rgba(95, 242, 200, 0.16); color: var(--working);
+    font-family: var(--mono); font-size: 9px; cursor: pointer;
+  }
+
+  /* Overlays */
+  .overlay { position: absolute; inset: 0; z-index: 50; background: rgba(5,4,15,0.88); backdrop-filter: blur(12px); display: none; flex-direction: column; justify-content: flex-end; padding: 10px; }
+  .overlay.open { display: flex; }
+  .modal {
+    background: #0a0820; border: 1px solid var(--cad); padding: 15px; max-height: 86%; overflow-y: auto;
+    clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%);
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .flbl { display: block; color: var(--sub); font-size: 8px; margin-bottom: 4px; }
+  .fin, .fta { width: 100%; border: 1px solid var(--cad); background: rgba(5,4,15,0.7); color: var(--ink); padding: 8px 10px; font-family: var(--sans); font-size: 12.5px; outline: none; }
+  .fta { min-height: 58px; resize: none; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ch { padding: 5px 9px; border: 1px solid var(--cad); background: none; color: var(--sub); font-family: var(--mono); font-size: 8.5px; cursor: pointer; }
+  .ch.on { border-color: var(--working); color: var(--working); background: rgba(95,242,200,0.14); }
+  .e5 { display: grid; grid-template-columns: repeat(5,1fr); gap: 5px; }
+  .e5 button { padding: 6px 2px; border: 1px solid var(--cad); background: none; color: var(--sub); font-family: var(--mono); font-size: 8px; cursor: pointer; }
+  .e5 button.on { border-color: var(--waiting); color: var(--waiting); background: rgba(255,201,96,0.14); }
+  .sw-wrap { position: relative; overflow: hidden; margin-bottom: 6px; border: 1px solid rgba(162,155,214,0.18); }
+  .sw-bg { position: absolute; inset: 0 0 0 auto; display: flex; z-index: 1; }
+  .sw-btn { border: none; padding: 0 10px; font-family: var(--mono); font-size: 8px; color: #ece9ff; cursor: pointer; }
+  .sw-btn.pin { background: #4a3eb8; }
+  .sw-btn.ren { background: #ffc960; color: #05040f; }
+  .sw-btn.stp { background: #ff6b8a; color: #05040f; }
+  .sw-row { position: relative; z-index: 2; display: flex; align-items: center; gap: 9px; padding: 8px 10px; background: #0c0926; transition: transform 0.2s ease; cursor: pointer; }
+  .sw-row.open { transform: translateX(-176px); }
+  .toast { position: absolute; top: 44px; left: 50%; transform: translateX(-50%); z-index: 70; padding: 5px 11px; border: 1px solid var(--working); background: #09071e; color: var(--working); font-family: var(--mono); font-size: 8.5px; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="toast mono" id="toast"></div>
+
+  <!-- CAD Telemetry Header -->
+  <header class="hud-top">
+    <div class="hud-id">
+      <span class="live-sq"></span>
+      <span class="mono" style="color:var(--ink)">HUD-13 // SEDE</span>
+    </div>
+    <div class="hud-metrics">
+      <button class="cad-tag" onclick="showToast('VENTANA 5H: 38% · REINICIO 19:20')">5H:38%</button>
+      <button class="cad-tag" onclick="showToast('SEMANA: 61% · REINICIO LUN 09:00')">7D:61%</button>
+      <button class="cad-tag" style="border-color:var(--working);color:var(--working)" onclick="openOv('agOv')">AGENDA</button>
+    </div>
+  </header>
+
+  <!-- CAD Wireframe + Fibonacci Sphere -->
+  <section class="cad-dome">
+    <canvas id="canvas"></canvas>
+    <button class="hex-reception" onclick="openOv('recOv')" aria-label="Nuevo encargo">+</button>
+    <div class="mono coord-stamp">
+      <span id="coordLock">LOCK // AGT-01</span>
+      <span>PTS:1000 · ±2.5%</span>
+    </div>
+  </section>
+
+  <!-- Chamfered Telemetry Strips -->
+  <section class="strips-zone">
+    <div class="strip-row" id="stripRow1"></div>
+    <div class="strip-row" id="stripRow2"></div>
+    <div class="rest-bar" onclick="openOv('restOv')">
+      <span class="mono" style="font-size:8px;color:var(--resting)">ÓRBITA EXT [24H] · PORTAL DOCS <strong style="color:var(--waiting)">[SIN LEER]</strong> · COPIA</span>
+      <span class="mono" style="font-size:8px;color:var(--ink)">VER ↗</span>
+    </div>
+  </section>
+
+  <!-- Tactical Comms Log -->
+  <section class="comms-log" id="commsLog">
+    <div class="log-head" id="logHead"></div>
+    <div class="log-feed" id="logFeed"></div>
+    <form class="log-form" id="chatForm">
+      <input class="log-in" id="chatInput" placeholder="> RESPONDER A AGT-01…" autocomplete="off">
+      <button class="log-send" type="submit">TX ↵</button>
+    </form>
+  </section>
+
+  <!-- Reception Modal -->
+  <div class="overlay" id="recOv">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><div class="mono" style="color:var(--working)">RECEPCIÓN // NUEVA MISIÓN</div><div style="font-size:15.5px;font-weight:700">Desplegar agente</div></div>
+        <button class="ch" onclick="closeOv('recOv')">✕</button>
+      </div>
+      <div><label class="mono flbl">ASUNTO</label><input class="fin" id="rSub" value="Verificar certificados TLS"></div>
+      <div><label class="mono flbl">DIRECTIVAS</label><textarea class="fta" id="rTxt">Comprobar caducidad de todos los dominios y renovar los que venzan en < 30 días.</textarea></div>
+      <div><label class="mono flbl">ADJUNTOS Y EQUIPO</label>
+        <div class="chips">
+          <button type="button" class="ch on" onclick="this.classList.toggle('on')">📷 cert-map.png</button>
+          <button type="button" class="ch on" onclick="this.classList.toggle('on')">TLS</button>
+          <button type="button" class="ch on" onclick="this.classList.toggle('on')">SSH</button>
+          <button type="button" class="ch" onclick="this.classList.toggle('on')">GIT</button>
+        </div>
+      </div>
+      <div><label class="mono flbl">CLASE</label>
+        <div class="chips" id="clsP">
+          <button type="button" class="ch" data-v="Apex">APEX</button>
+          <button type="button" class="ch on" data-v="Core">CORE</button>
+          <button type="button" class="ch" data-v="Pulse">PULSE</button>
+          <button type="button" class="ch" data-v="Spark">SPARK</button>
+        </div>
+      </div>
+      <div><label class="mono flbl">ENERGÍA (5 NIVELES)</label>
+        <div class="e5" id="engP">
+          <button type="button" data-l="1">E1</button>
+          <button type="button" data-l="2">E2</button>
+          <button type="button" data-l="3">E3</button>
+          <button type="button" class="on" data-l="4">E4</button>
+          <button type="button" data-l="5">E5</button>
+        </div>
+      </div>
+      <button class="log-send" style="height:38px;width:100%" id="rLaunch">EJECUTAR DESPLIEGUE</button>
+    </div>
+  </div>
+
+  <!-- Resting Modal -->
+  <div class="overlay" id="restOv">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><div class="mono" style="color:var(--resting)">DESCANSO // 24H</div><div style="font-size:15px;font-weight:700">Órbita exterior</div></div>
+        <button class="ch" onclick="closeOv('restOv')">✕</button>
+      </div>
+      <div id="restBody"></div>
+    </div>
+  </div>
+
+  <!-- Agenda Modal -->
+  <div class="overlay" id="agOv">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><div class="mono" style="color:var(--sub)">AGENDA // TOCA PARA DESLIZAR</div><div style="font-size:15px;font-weight:700">Directorio táctico</div></div>
+        <button class="ch" onclick="closeOv('agOv')">✕</button>
+      </div>
+      <div id="agBody"></div>
+    </div>
+  </div>
+</div>
+
+<script src="./mock-data.js"></script>
+<script>
+const C={working:'#5ff2c8',waiting:'#ffc960',blocked:'#ff6b8a',resting:'#8c86b8',inactive:'#5c5588'};
+const L={working:'TRABAJANDO',waiting:'TE ESPERA',blocked:'BLOQUEADO',resting:'DESCANSO',inactive:'INACTIVO'};
+const agents = window.AGENT_CHAT_ADAPTER.buildAgents();
+let selectedId=window.AGENT_CHAT_ADAPTER.firstAgentId();
+
+function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return Math.abs(h);}
+function spec(id){const h=hash(id);return{sides:3+(h%4),rings:1+((h>>3)%3),dots:2+((h>>6)%5),rot:((h>>10)%60)*Math.PI/180};}
+function svgE(id,col,sz=22){
+  const s=spec(id);let rg='',dt='';const pts=[];
+  for(let r=0;r<s.rings;r++)rg+=`<circle cx="20" cy="20" r="${(16-r*3.2).toFixed(1)}" fill="none" stroke="${col}" stroke-opacity="${(0.35+r*0.22).toFixed(2)}" stroke-width="1"/>`;
+  for(let i=0;i<s.sides;i++){const a=s.rot+i*Math.PI*2/s.sides-Math.PI/2;pts.push(`${(20+Math.cos(a)*9.2).toFixed(1)},${(20+Math.sin(a)*9.2).toFixed(1)}`);}
+  for(let i=0;i<s.dots;i++){const a=s.rot+i*Math.PI*2/s.dots;dt+=`<circle cx="${(20+Math.cos(a)*16).toFixed(1)}" cy="${(20+Math.sin(a)*16).toFixed(1)}" r="1.45" fill="${col}"/>`;}
+  return `<svg width="${sz}" height="${sz}" viewBox="0 0 40 40">${rg}<polygon points="${pts.join(' ')}" fill="${col}" fill-opacity="0.2" stroke="${col}" stroke-width="1.35"/>${dt}</svg>`;
+}
+function drawE(ctx,id,x,y,r,col,al){
+  const s=spec(id);ctx.save();ctx.translate(x,y);ctx.globalAlpha=al;
+  ctx.beginPath();ctx.arc(0,0,r+2.5,0,Math.PI*2);ctx.fillStyle='rgba(5,4,15,0.9)';ctx.fill();
+  for(let i=0;i<s.rings;i++){ctx.beginPath();ctx.arc(0,0,r*(1-i*0.2),0,Math.PI*2);ctx.strokeStyle=col;ctx.globalAlpha=al*(0.35+i*0.22);ctx.lineWidth=1;ctx.stroke();}
+  ctx.globalAlpha=al;ctx.beginPath();
+  for(let i=0;i<s.sides;i++){const a=s.rot+i*Math.PI*2/s.sides-Math.PI/2;const px=Math.cos(a)*r*0.58,py=Math.sin(a)*r*0.58;i?ctx.lineTo(px,py):ctx.moveTo(px,py);}
+  ctx.closePath();ctx.fillStyle=col;ctx.globalAlpha=al*0.24;ctx.fill();ctx.globalAlpha=al;ctx.strokeStyle=col;ctx.lineWidth=1.3;ctx.stroke();
+  for(let i=0;i<s.dots;i++){const a=s.rot+i*Math.PI*2/s.dots;ctx.beginPath();ctx.arc(Math.cos(a)*r,Math.sin(a)*r,1.4,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();}
+  ctx.restore();
+}
+function leds(n,col){let o='<span class="led-bar">';for(let i=1;i<=5;i++)o+=`<i style="${i<=n?'background:'+col+';box-shadow:0 0 5px '+col:''}"></i>`;return o+'</span>';}
+function cadThumb(i){const c=i%2?'#5ff2c8':'#ffc960';return `<svg viewBox="0 0 90 52" width="100%" height="100%"><rect width="90" height="52" fill="#09071d"/><path d="M0 17 H90 M0 35 H90 M30 0 V52 M60 0 V52" stroke="rgba(162,155,214,0.16)" stroke-width="0.6"/><path d="M4 40 L30 22 L56 30 L86 14" fill="none" stroke="${c}" stroke-width="1.5"/><rect x="${26+i*28}" y="20" width="8" height="8" fill="none" stroke="${c}" stroke-width="1"/></svg>`;}
+
+function cardHTML(a){
+  const col=C[a.status];
+  return `<article class="chamfer-card ${a.id===selectedId?'selected':''}" style="--accent:${col}" onclick="selectAg('${a.id}')">
+    <div class="cc-top">
+      <span class="mono cc-code">${a.code} · ${L[a.status]}</span>
+      ${svgE(a.id,col,20)}
+    </div>
+    <div class="cc-name">${a.name}</div>
+    <div class="cc-task">${a.task}</div>
+    <div class="cc-foot">
+      <span class="mono" style="font-size:7.8px;color:var(--sub)">${a.model}</span>
+      ${leds(a.energy,col)}
+    </div>
+  </article>`;
+}
+
+function render(){
+  const order={waiting:0,blocked:1,working:2};
+  const act=agents.filter(a=>['waiting','blocked','working'].includes(a.status)).sort((a,b)=>order[a.status]-order[b.status]);
+  document.getElementById('stripRow1').innerHTML=act.slice(0,2).map(cardHTML).join('');
+  document.getElementById('stripRow2').innerHTML=act.slice(2,4).map(cardHTML).join('');
+
+  const ag=agents.find(a=>a.id===selectedId)||agents[0];
+  const col=C[ag.status];
+  document.getElementById('coordLock').textContent=`LOCK // ${ag.code} ${ag.name.toUpperCase()}`;
+  document.getElementById('commsLog').style.setProperty('--log-accent',col);
+  document.getElementById('logHead').innerHTML=`
+    <div style="display:flex;align-items:center;gap:8px;min-width:0">
+      ${svgE(ag.id,col,24)}
+      <div style="min-width:0">
+        <div class="mono" style="font-size:9.5px;color:var(--ink)">${ag.code} // ${ag.name.toUpperCase()}</div>
+        <div class="mono" style="font-size:7.8px;color:${col}">${L[ag.status]} · CLASE:${ag.model} · E:${ag.energy}/5</div>
+      </div>
+    </div>
+    ${ag.status==='working'?`<button class="abort-btn" onclick="interruptAg('${ag.id}')">ABORTAR / PARAR</button>`:`<span class="mono" style="font-size:7.8px;color:var(--sub)">LOG EN VIVO</span>`}`;
+
+  let html='';
+  if(ag.notice){
+    html+=`<div class="alert-frame" style="--accent:${col}">
+      <div class="mono" style="font-size:8px;color:${col}">[!] ${ag.notice.tag}</div>
+      <div style="font-size:12.4px;margin-top:4px;line-height:1.38">${ag.notice.text}</div>
+      ${ag.notice.perm?`<button class="hw-switch" onclick="approvePerm('${ag.id}')">[■] CONCEDER PERMISO ESCRITURA</button>`:''}
+    </div>`;
+  }
+  html+=ag.messages.map(m=>{
+    const tk=m.ticks==='sending'?'◔':m.ticks==='sent'?'✓':m.ticks==='delivered'?'✓✓':m.ticks==='read'?'✓✓':'';
+    const alb=m.album?`<div class="cad-album">${m.album.map((l,i)=>`<div class="cad-img" onclick="showToast('IMG: ${l}')">${cadThumb(i)}<span>${l}</span></div>`).join('')}</div>`:'';
+    return `<div class="log-entry ${m.from} ${m.queued?'queued':''}">
+      <div class="le-meta">
+        <span>[${m.time}] ${m.from==='user'?'OPR':'AGT'}${m.queued?' · COLA #1':''}</span>
+        <span>
+          <button class="cp" onclick="copyTxt('${m.text.replace(/'/g,"\\'")}')">[CP]</button>
+          ${tk?` <span class="ticks ${m.ticks==='read'?'read':''}">${tk}</span>`:''}
+        </span>
+      </div>
+      <div>${m.text}</div>${alb}
+    </div>`;
+  }).join('');
+  const feed=document.getElementById('logFeed');
+  feed.innerHTML=html;feed.scrollTop=feed.scrollHeight;
+  document.getElementById('chatInput').placeholder=ag.status==='working'?`> BUFFER EN COLA PARA ${ag.code}…`:`> RESPONDER A ${ag.code}…`;
+
+  document.getElementById('restBody').innerHTML=agents.filter(a=>a.status==='resting').map(a=>`
+    <div class="sw-row" style="margin-bottom:6px;border:1px solid var(--cad)" onclick="closeOv('restOv');selectAg('${a.id}')">
+      ${svgE(a.id,C.resting,24)}
+      <div style="flex:1;min-width:0">
+        <div style="font-size:12.5px;font-weight:700">${a.code} · ${a.name}</div>
+        <div style="font-size:10.5px;color:var(--sub)">${a.model.toUpperCase()} · ${a.task}</div>
+      </div>
+      <span class="mono" style="font-size:8px;color:${a.unread?'#ffc960':'var(--sub)'}">${a.unread?'SIN LEER':'OK'}</span>
+    </div>`).join('');
+
+  const groups=[
+    ['ANCLADOS',agents.filter(a=>a.pinned)],
+    ['NECESITAN ATENCIÓN',agents.filter(a=>!a.pinned&&(a.status==='waiting'||a.status==='blocked'))],
+    ['TRABAJANDO',agents.filter(a=>!a.pinned&&a.status==='working')],
+    ['TERMINADOS (24H)',agents.filter(a=>!a.pinned&&a.status==='resting')],
+    ['INACTIVOS',agents.filter(a=>!a.pinned&&a.status==='inactive')]
+  ];
+  document.getElementById('agBody').innerHTML=groups.filter(g=>g[1].length).map(([t,items])=>`
+    <div class="mono" style="font-size:8px;color:var(--sub);margin:6px 0 4px">// ${t} (${items.length})</div>
+    ${items.map(a=>`<div class="sw-wrap">
+      <div class="sw-bg">
+        <button class="sw-btn pin" onclick="actPin('${a.id}')">${a.pinned?'QUITAR':'ANCLAR'}</button>
+        <button class="sw-btn ren" onclick="actRen('${a.id}')">RENOMBRAR</button>
+        <button class="sw-btn stp" onclick="actStop('${a.id}')">PARAR</button>
+      </div>
+      <div class="sw-row" onclick="toggleSw(this)" ondblclick="closeOv('agOv');selectAg('${a.id}')">
+        ${svgE(a.id,C[a.status],22)}
+        <div style="flex:1;min-width:0">
+          <div style="font-size:12px;font-weight:700">${a.code} · ${a.name}</div>
+          <div style="font-size:10px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${a.model.toUpperCase()} · E:${a.energy}/5 · ${a.task}</div>
+        </div>
+        <span class="mono" style="font-size:8px;color:var(--sub)">⇄</span>
+      </div>
+    </div>`).join('')}
+  `).join('');
+}
+
+function selectAg(id){selectedId=id;const a=agents.find(x=>x.id===id);if(a&&a.unread)a.unread=false;render();}
+function approvePerm(id){const a=agents.find(x=>x.id===id);a.status='working';a.notice=null;a.task='Publicando versión 2.4 en /srv/releases/v2.4';a.messages.push({from:'user',text:'[OK] Permiso de escritura concedido.',time:'Ahora',ticks:'read'});render();showToast('PERMISO CONCEDIDO');}
+function interruptAg(id){const a=agents.find(x=>x.id===id);a.status='waiting';a.notice={tag:'ABORTADO POR OPERADOR',text:'Proceso detenido en punto seguro.'};render();showToast('SEÑAL DE PARADA ENVIADA');}
+function toggleSw(el){const w=el.classList.contains('open');document.querySelectorAll('.sw-row.open').forEach(r=>r.classList.remove('open'));if(!w)el.classList.add('open');}
+function actPin(id){const a=agents.find(x=>x.id===id);a.pinned=!a.pinned;render();}
+function actRen(id){const a=agents.find(x=>x.id===id);const n=prompt('Nuevo nombre:',a.name);if(n&&n.trim()){a.name=n.trim();render();}}
+function actStop(id){const a=agents.find(x=>x.id===id);a.status='resting';a.notice=null;a.task='Detenido desde Agenda';render();}
+function copyTxt(t){if(navigator.clipboard)navigator.clipboard.writeText(t).catch(()=>{});showToast('COPIADO AL PORTAPAPELES');}
+function openOv(id){document.getElementById(id).classList.add('open');}
+function closeOv(id){document.getElementById(id).classList.remove('open');}
+
+document.getElementById('chatForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const inp=document.getElementById('chatInput'),txt=inp.value.trim();if(!txt)return;
+  const ag=agents.find(a=>a.id===selectedId);
+  const msg={from:'user',text:txt,time:'Ahora',ticks:'sending',queued:ag.status==='working'};
+  ag.messages.push(msg);inp.value='';
+  if(ag.status==='waiting'){ag.status='working';ag.notice=null;ag.task='Ejecutando comando en servidor';}
+  render();
+  setTimeout(()=>{msg.ticks='sent';render();},300);
+  setTimeout(()=>{msg.ticks='delivered';render();},700);
+  setTimeout(()=>{msg.ticks='read';render();},1200);
+});
+document.querySelectorAll('#clsP .ch').forEach(b=>b.onclick=()=>{document.querySelectorAll('#clsP .ch').forEach(x=>x.classList.remove('on'));b.classList.add('on');});
+document.querySelectorAll('#engP button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#engP button').forEach(x=>x.classList.remove('on'));b.classList.add('on');});
+document.getElementById('rLaunch').onclick=()=>{
+  const name=document.getElementById('rSub').value.trim()||'Nueva misión';
+  const txt=document.getElementById('rTxt').value.trim();
+  const model=document.querySelector('#clsP .on')?.dataset.v||'Core';
+  const energy=Number(document.querySelector('#engP .on')?.dataset.l||4);
+  const id=name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+agents.length;
+  agents.push({id,code:'AGT-0'+(agents.length+1),name,status:'working',pinned:false,model,energy,task:txt,angle:Math.random()*6.2,speed:0.34,messages:[{from:'user',text:txt,time:'Ahora',ticks:'read'}]});
+  closeOv('recOv');selectAg(id);showToast('MISIÓN DESPLEGADA');
+};
+let tt;function showToast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2000);}
+
+/* Aerospace CAD Wireframe + Fibonacci Sphere + Targeting Brackets [ ] */
+const canvas=document.getElementById('canvas'),ctx=canvas.getContext('2d');
+const N=1000,gA=Math.PI*(3-Math.sqrt(5)),pts=[];
+for(let i=0;i<N;i++){const y=1-(i/(N-1))*2,r=Math.sqrt(Math.max(0,1-y*y)),th=gA*i;pts.push({x:Math.cos(th)*r,y,z:Math.sin(th)*r});}
+let hits=[];
+canvas.addEventListener('click',e=>{
+  const r=canvas.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;
+  for(const h of hits){if(Math.hypot(mx-h.x,my-h.y)<=h.r+10){selectAg(h.id);return;}}
+});
+function proj(a,rx,ry,tilt,cx,cy){const lx=Math.cos(a)*rx,ly=Math.sin(a)*ry,cT=Math.cos(tilt),sT=Math.sin(tilt);return{x:cx+lx*cT-ly*sT,y:cy+lx*sT+ly*cT,z:Math.sin(a)};}
+function sizeC(){const dpr=Math.min(window.devicePixelRatio||1,2);canvas.width=Math.round(canvas.clientWidth*dpr);canvas.height=Math.round(canvas.clientHeight*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);}
+sizeC();
+
+function drawBrackets(ctx,x,y,r,col,al){
+  const s=r+7,b=5;
+  ctx.save();ctx.strokeStyle=col;ctx.globalAlpha=al;ctx.lineWidth=1.4;
+  ctx.beginPath();
+  ctx.moveTo(x-s,y-s+b);ctx.lineTo(x-s,y-s);ctx.lineTo(x-s+b,y-s);
+  ctx.moveTo(x+s-b,y-s);ctx.lineTo(x+s,y-s);ctx.lineTo(x+s,y-s+b);
+  ctx.moveTo(x-s,y+s-b);ctx.lineTo(x-s,y+s);ctx.lineTo(x-s+b,y+s);
+  ctx.moveTo(x+s-b,y+s);ctx.lineTo(x+s,y+s);ctx.lineTo(x+s,y+s-b);
+  ctx.stroke();ctx.restore();
+}
+
+let lt=performance.now();
+function loop(now){
+  const dt=Math.min(0.05,(now-lt)/1000);lt=now;const t=now/1000;
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  ctx.clearRect(0,0,w,h);
+
+  const cx=w*0.5,cy=h*0.5;
+  const sphereR=76*(1+0.025*Math.sin(t*1.2));
+
+  // Crosshairs & CAD Range Rings
+  ctx.strokeStyle='rgba(162,155,214,0.14)';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(14,cy);ctx.lineTo(w-14,cy);ctx.moveTo(cx,14);ctx.lineTo(cx,h-14);ctx.stroke();
+  ctx.beginPath();ctx.arc(cx,cy,106,0,Math.PI*2);ctx.strokeStyle='rgba(162,155,214,0.12)';ctx.stroke();
+
+  const aura=ctx.createRadialGradient(cx,cy,sphereR*0.1,cx,cy,150);
+  aura.addColorStop(0,'rgba(124,107,255,0.24)');aura.addColorStop(0.5,'rgba(64,122,255,0.1)');aura.addColorStop(1,'rgba(5,4,15,0)');
+  ctx.fillStyle=aura;ctx.beginPath();ctx.arc(cx,cy,150,0,Math.PI*2);ctx.fill();
+
+  const aRx=162,aRy=48,rRx=188,rRy=70;
+  ctx.save();ctx.translate(cx,cy);ctx.rotate(0.07);ctx.beginPath();ctx.setLineDash([3,5]);ctx.ellipse(0,0,rRx,rRy,0,0,Math.PI*2);ctx.strokeStyle='rgba(140,134,184,0.24)';ctx.stroke();ctx.restore();
+  ctx.save();ctx.translate(cx,cy);ctx.rotate(-0.14);ctx.beginPath();ctx.ellipse(0,0,aRx,aRy,0,0,Math.PI*2);ctx.strokeStyle='rgba(95,242,200,0.2)';ctx.stroke();ctx.restore();
+
+  const orb=[];
+  for(const ag of agents){
+    if(ag.status==='inactive')continue;
+    ag.angle=(ag.angle+ag.speed*dt)%(Math.PI*2);
+    const isR=ag.status==='resting';
+    const p=isR?proj(ag.angle,rRx,rRy,0.07,cx,cy):proj(ag.angle,aRx,aRy,-0.14,cx,cy);
+    orb.push({ag,isR,...p});
+  }
+  hits=[];
+  function drawO(o){
+    const {ag,isR,x,y,z}=o,col=C[ag.status],back=z<0,hi=ag.id===selectedId;
+    const al=isR?(back?0.24:0.6):(back?0.34:0.98);
+    const rad=(isR?9:12)*(back?0.82:0.95+z*0.14);
+    if(ag.status==='working'){
+      ctx.save();
+      for(let s=1;s<=18;s++){
+        const p1=proj(ag.angle-(s-1)*0.032,aRx,aRy,-0.14,cx,cy),p2=proj(ag.angle-s*0.032,aRx,aRy,-0.14,cx,cy);
+        ctx.beginPath();ctx.moveTo(p1.x,p1.y);ctx.lineTo(p2.x,p2.y);
+        ctx.strokeStyle=col;ctx.globalAlpha=(1-s/18)*0.55*al;ctx.lineWidth=(1-s/18)*3;ctx.stroke();
+      }ctx.restore();
+    }
+    if(ag.status==='waiting'||ag.status==='blocked'){
+      drawBrackets(ctx,x,y,rad,col,0.9*al);
+      const ph=(t*0.9)%1;
+      ctx.beginPath();ctx.arc(x,y,rad+ph*22,0,Math.PI*2);ctx.strokeStyle=col;ctx.globalAlpha=(1-ph)*0.6*al;ctx.lineWidth=1.2;ctx.stroke();ctx.globalAlpha=1;
+    } else if(hi){
+      drawBrackets(ctx,x,y,rad,col,0.85);
+    }
+    drawE(ctx,ag.id,x,y,rad,col,al);
+    if(ag.unread){ctx.fillStyle='#ffc960';ctx.fillRect(x+rad*0.75,y-rad*0.9,4.5,4.5);}
+    ctx.save();ctx.globalAlpha=al;ctx.font='600 8px "JetBrains Mono",monospace';ctx.fillStyle=hi?'#ece9ff':col;ctx.textAlign='center';ctx.fillText(ag.code,x,y+rad+14);ctx.restore();
+    hits.push({id:ag.id,x,y,r:rad+5});
+  }
+
+  orb.filter(o=>o.z<0).forEach(drawO);
+  // Subtle wireframe equator on sphere
+  ctx.save();ctx.translate(cx,cy);ctx.beginPath();ctx.ellipse(0,0,sphereR,sphereR*0.26,0,0,Math.PI*2);ctx.strokeStyle='rgba(162,155,214,0.22)';ctx.lineWidth=1;ctx.stroke();ctx.restore();
+
+  const ry=t*0.22,rx=0.25,cY=Math.cos(ry),sY=Math.sin(ry),cX=Math.cos(rx),sX=Math.sin(rx),fov=330;
+  for(let i=0;i<N;i++){
+    const p=pts[i],x1=p.x*cY-p.z*sY,z1=p.x*sY+p.z*cY,y2=p.y*cX-z1*sX,z2=p.y*sX+z1*cX;
+    const persp=fov/(fov-z2*sphereR),d=(z2+1)*0.5;
+    ctx.fillStyle=`rgba(${132+Math.round(d*108)},${138+Math.round(d*104)},255,${(0.1+d*0.82).toFixed(2)})`;
+    ctx.beginPath();ctx.arc(cx+x1*sphereR*persp,cy+y2*sphereR*persp,(0.42+d*1.35)*persp,0,Math.PI*2);ctx.fill();
+  }
+  orb.filter(o=>o.z>=0).forEach(drawO);
+  requestAnimationFrame(loop);
+}
+render();
+requestAnimationFrame(loop);
+window.AGENT_CHAT_ADAPTER.applyUsageToDOM();
+</script>
+</body>
+</html>

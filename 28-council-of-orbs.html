@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Agent Hub — 28 · Consejo de Conciencias (Un Orbe por Agente)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #05060b;
+    --ink: #f2f4fa;
+    --sub: #8b93a8;
+    --working: #34ebb8;
+    --waiting: #ffbd45;
+    --blocked: #ff4f75;
+    --resting: #7e869f;
+    --blue: #5cb8ff;
+    --line: rgba(255, 255, 255, 0.12);
+    --sans: 'Space Grotesk', system-ui, sans-serif;
+    --mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    min-height: 100%; background: #010103; color: var(--ink); font-family: var(--sans);
+    display: flex; align-items: center; justify-content: center; padding: 12px 0;
+  }
+  .shell {
+    position: relative; width: 412px; height: 915px; flex-shrink: 0; overflow: hidden;
+    background: radial-gradient(circle at 50% 42%, #101426 0%, #070811 58%, #040509 100%);
+    border-radius: 40px; border: 1px solid rgba(255,255,255,0.14);
+    box-shadow: 0 42px 120px rgba(0,0,0,0.95);
+    display: flex; flex-direction: column;
+  }
+  @media (max-width: 440px) {
+    html, body { height: 100%; padding: 0; overflow: hidden; }
+    .shell { width: 100vw; height: 100dvh; border-radius: 0; border: none; }
+  }
+  .mono { font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.11em; font-size: 8.8px; }
+
+  /* Full-Height Sanctuary Canvas with 6 Individual Living Orbs */
+  #councilCanvas {
+    position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; cursor: pointer;
+  }
+
+  .top-hud {
+    position: relative; z-index: 15; padding: 16px 18px 8px;
+    display: flex; justify-content: space-between; align-items: center; pointer-events: none;
+  }
+  .hud-btn {
+    pointer-events: auto; padding: 7px 11px; border-radius: 999px;
+    background: rgba(14,16,28,0.68); backdrop-filter: blur(18px);
+    border: 1px solid var(--line); color: var(--sub); font-size: 8.5px; cursor: pointer;
+  }
+  .hud-btn strong { color: var(--ink); }
+  .plus-drop {
+    pointer-events: auto; width: 38px; height: 38px; border-radius: 50%;
+    border: 1px solid rgba(255,255,255,0.34); background: rgba(255,255,255,0.12);
+    backdrop-filter: blur(18px); color: var(--ink); font-size: 22px; display: grid; place-items: center; cursor: pointer;
+  }
+
+  /* Bottom Floating Selected-Orb Whisper Card */
+  .whisper-dock {
+    position: relative; z-index: 16; margin-top: auto; padding: 0 14px 16px;
+    pointer-events: none;
+  }
+  .whisper-card {
+    pointer-events: auto; border-radius: 28px; padding: 15px 16px 14px;
+    background: rgba(12, 14, 24, 0.78); backdrop-filter: blur(28px);
+    border: 1px solid color-mix(in srgb, var(--accent) 48%, rgba(255,255,255,0.14));
+    box-shadow: 0 20px 50px rgba(0,0,0,0.65);
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .wc-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .wc-name { font-size: 17px; font-weight: 700; }
+  .wc-msg { font-size: 15.5px; font-weight: 500; line-height: 1.32; color: var(--ink); cursor: pointer; }
+  .wc-actions { display: flex; gap: 8px; align-items: center; }
+  .wc-in {
+    flex: 1; height: 40px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.16);
+    background: rgba(255,255,255,0.06); color: var(--ink); padding: 0 14px;
+    font-family: var(--sans); font-size: 13px; outline: none;
+  }
+  .wc-send {
+    height: 40px; padding: 0 14px; border-radius: 999px; border: none;
+    background: var(--accent); color: #05060b; font-family: var(--mono); font-weight: 700; font-size: 9px; cursor: pointer;
+  }
+  .wc-unlock {
+    width: 100%; height: 40px; border-radius: 999px; border: none;
+    background: var(--working); color: #04130f; font-family: var(--mono); font-weight: 700; font-size: 9.5px; cursor: pointer;
+  }
+  .energy-bars { display: inline-flex; gap: 2.5px; }
+  .energy-bars i { width: 5.5px; height: 5px; border-radius: 1.5px; background: rgba(255,255,255,0.18); display: block; }
+
+  /* Full Chat Sheet */
+  .chat-sheet {
+    position: absolute; inset: 48px 0 0 0; z-index: 40; border-radius: 32px 32px 0 0;
+    background: rgba(9, 11, 20, 0.96); backdrop-filter: blur(32px);
+    border-top: 1px solid rgba(255,255,255,0.2);
+    display: flex; flex-direction: column; overflow: hidden;
+    transform: translateY(105%); transition: transform 0.32s cubic-bezier(0.22,1,0.36,1);
+  }
+  .chat-sheet.open { transform: translateY(0); }
+  .cs-head { padding: 14px 16px 11px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; }
+  .cs-feed { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .msg { max-width: 88%; padding: 10px 13px; border-radius: 18px; font-size: 13.5px; line-height: 1.42; }
+  .msg.agent { align-self: flex-start; background: rgba(255,255,255,0.08); }
+  .msg.user { align-self: flex-end; background: rgba(255,255,255,0.18); }
+  .msg.queued { border: 1.5px dashed var(--waiting); background: rgba(255,189,69,0.12); }
+  .mfoot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; font-family: var(--mono); font-size: 7.5px; color: var(--sub); }
+  .cp { background: none; border: none; color: inherit; font: inherit; cursor: pointer; }
+  .ticks.read { color: var(--blue); }
+  .album { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .aphoto { height: 74px; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255,255,255,0.18); position: relative; cursor: pointer; }
+  .aphoto span { position: absolute; bottom: 4px; left: 6px; font-family: var(--mono); font-size: 7px; background: rgba(0,0,0,0.7); padding: 2px 5px; border-radius: 4px; }
+  .cs-form { padding: 10px 14px 16px; border-top: 1px solid var(--line); display: flex; gap: 8px; }
+
+  /* Modals */
+  .overlay { position: absolute; inset: 0; z-index: 55; background: rgba(4,5,9,0.84); backdrop-filter: blur(18px); display: none; flex-direction: column; justify-content: flex-end; padding: 12px; }
+  .overlay.open { display: flex; }
+  .modal { background: #101320; border: 1px solid rgba(255,255,255,0.18); border-radius: 28px; padding: 18px; max-height: 86%; overflow-y: auto; display: flex; flex-direction: column; gap: 11px; }
+  .flbl { display: block; color: var(--sub); font-size: 8.5px; margin-bottom: 4px; }
+  .fin, .fta { width: 100%; border-radius: 12px; border: 1px solid var(--line); background: #070912; color: var(--ink); padding: 9px 11px; font-family: var(--sans); font-size: 13px; outline: none; }
+  .fta { min-height: 60px; resize: none; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ch { padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line); background: #070912; color: var(--sub); font-family: var(--mono); font-size: 8.5px; cursor: pointer; }
+  .ch.on { background: var(--ink); color: #05060b; border-color: var(--ink); font-weight: 700; }
+  .e5 { display: grid; grid-template-columns: repeat(5,1fr); gap: 5px; }
+  .e5 button { padding: 7px 2px; border-radius: 10px; border: 1px solid var(--line); background: #070912; color: var(--sub); font-family: var(--mono); font-size: 8.5px; cursor: pointer; }
+  .e5 button.on { background: var(--waiting); color: #05060b; border-color: var(--waiting); font-weight: 700; }
+  .sw-wrap { position: relative; overflow: hidden; border-radius: 14px; margin-bottom: 6px; border: 1px solid var(--line); }
+  .sw-bg { position: absolute; inset: 0 0 0 auto; display: flex; z-index: 1; }
+  .sw-btn { border: none; padding: 0 11px; font-family: var(--mono); font-size: 8px; color: #05060b; font-weight: 700; cursor: pointer; }
+  .sw-btn.pin { background: #a5b4fc; }
+  .sw-btn.ren { background: var(--waiting); }
+  .sw-btn.stp { background: var(--blocked); color: #fff; }
+  .sw-row { position: relative; z-index: 2; display: flex; align-items: center; gap: 9px; padding: 9px 11px; background: #141828; transition: transform 0.2s ease; cursor: pointer; }
+  .sw-row.open { transform: translateX(-182px); }
+  .toast { position: absolute; top: 60px; left: 50%; transform: translateX(-50%); z-index: 80; padding: 7px 14px; border-radius: 999px; background: var(--ink); color: #05060b; font-family: var(--mono); font-weight: 700; font-size: 8.5px; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="toast mono" id="toast"></div>
+
+  <!-- Living Multi-Orb Council Canvas -->
+  <canvas id="councilCanvas"></canvas>
+
+  <header class="top-hud">
+    <button class="mono hud-btn" onclick="showToast('5H: 38% (19:20) · SEMANA: 61% (LUN)')">5H <strong>38%</strong> · 7D <strong>61%</strong></button>
+    <div style="display:flex;gap:7px;align-items:center">
+      <button class="mono hud-btn" style="color:var(--ink)" onclick="openOv('agOv')">AGENDA · 7</button>
+      <button class="plus-drop" onclick="openOv('recOv')" aria-label="Nuevo encargo">+</button>
+    </div>
+  </header>
+
+  <section class="whisper-dock">
+    <article class="whisper-card" id="whisperCard"></article>
+  </section>
+
+  <!-- Full Chat Sheet -->
+  <section class="chat-sheet" id="chatSheet">
+    <div class="cs-head" id="csHead"></div>
+    <div class="cs-feed" id="csFeed"></div>
+    <form class="cs-form" id="sheetForm">
+      <input class="wc-in" id="sheetInput" placeholder="Escribir…" autocomplete="off">
+      <button class="wc-send" style="background:var(--ink)" type="submit">ENVIAR</button>
+    </form>
+  </section>
+
+  <!-- Reception Modal -->
+  <div class="overlay" id="recOv">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><div class="mono" style="color:var(--working)">RECEPCIÓN · NACER NUEVO ORBE</div><div style="font-size:18px;font-weight:700">Nuevo encargo</div></div>
+        <button class="ch" onclick="closeOv('recOv')">✕</button>
+      </div>
+      <div><label class="mono flbl">ASUNTO</label><input class="fin" id="rSub" value="Entrenar clasificador tickets"></div>
+      <div><label class="mono flbl">TEXTO</label><textarea class="fta" id="rTxt">Etiquetar últimos 500 tickets de soporte y evaluar precisión sobre validación.</textarea></div>
+      <div><label class="mono flbl">FOTOS Y EQUIPO</label>
+        <div class="chips">
+          <button type="button" class="ch on" onclick="this.classList.toggle('on')">📷 matriz.png</button>
+          <button type="button" class="ch on" onclick="this.classList.toggle('on')">ML</button>
+          <button type="button" class="ch on" onclick="this.classList.toggle('on')">DATOS</button>
+          <button type="button" class="ch" onclick="this.classList.toggle('on')">GIT</button>
+        </div>
+      </div>
+      <div><label class="mono flbl">CLASE</label>
+        <div class="chips" id="clsP">
+          <button type="button" class="ch" data-v="Apex">APEX</button>
+          <button type="button" class="ch on" data-v="Core">CORE</button>
+          <button type="button" class="ch" data-v="Pulse">PULSE</button>
+          <button type="button" class="ch" data-v="Spark">SPARK</button>
+        </div>
+      </div>
+      <div><label class="mono flbl">ENERGÍA (5 NIVELES)</label>
+        <div class="e5" id="engP">
+          <button type="button" data-l="1">1</button>
+          <button type="button" data-l="2">2</button>
+          <button type="button" data-l="3">3</button>
+          <button type="button" class="on" data-l="4">4</button>
+          <button type="button" data-l="5">5</button>
+        </div>
+      </div>
+      <button class="wc-unlock" id="rLaunch">CREAR NUEVO ORBE VIVO</button>
+    </div>
+  </div>
+
+  <!-- Agenda Modal -->
+  <div class="overlay" id="agOv">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><div class="mono" style="color:var(--sub)">TOCA PARA DESLIZAR · DOBLE TOQUE ENFOCA</div><div style="font-size:18px;font-weight:700">Consejo · 7</div></div>
+        <button class="ch" onclick="closeOv('agOv')">✕</button>
+      </div>
+      <div id="agBody"></div>
+    </div>
+  </div>
+</div>
+
+<script src="./mock-data.js"></script>
+<script>
+const C={working:'#34ebb8',waiting:'#ffbd45',blocked:'#ff4f75',resting:'#7e869f',inactive:'#50566b'};
+const L={working:'TRABAJANDO',waiting:'TE ESPERA',blocked:'BLOQUEADO',resting:'DESCANSO',inactive:'INACTIVO'};
+const agents = window.AGENT_CHAT_ADAPTER.buildAgents();
+let selectedId=window.AGENT_CHAT_ADAPTER.firstAgentId();
+
+function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return Math.abs(h);}
+function spec(id){const h=hash(id);return{sides:3+(h%4),rings:1+((h>>3)%3),dots:2+((h>>6)%5),rot:((h>>10)%60)*Math.PI/180};}
+function svgE(id,col,sz=24){
+  const s=spec(id);let rg='',dt='';const pts=[];
+  for(let r=0;r<s.rings;r++)rg+=`<circle cx="20" cy="20" r="${(16-r*3.2).toFixed(1)}" fill="none" stroke="${col}" stroke-opacity="${(0.35+r*0.22).toFixed(2)}" stroke-width="1.1"/>`;
+  for(let i=0;i<s.sides;i++){const a=s.rot+i*Math.PI*2/s.sides-Math.PI/2;pts.push(`${(20+Math.cos(a)*9.2).toFixed(1)},${(20+Math.sin(a)*9.2).toFixed(1)}`);}
+  for(let i=0;i<s.dots;i++){const a=s.rot+i*Math.PI*2/s.dots;dt+=`<circle cx="${(20+Math.cos(a)*16).toFixed(1)}" cy="${(20+Math.sin(a)*16).toFixed(1)}" r="1.45" fill="${col}"/>`;}
+  return `<svg width="${sz}" height="${sz}" viewBox="0 0 40 40">${rg}<polygon points="${pts.join(' ')}" fill="${col}" fill-opacity="0.2" stroke="${col}" stroke-width="1.35"/>${dt}</svg>`;
+}
+function bars(n,col){let o='<span class="energy-bars">';for(let i=1;i<=5;i++)o+=`<i style="${i<=n?'background:'+col:''}"></i>`;return o+'</span>';}
+function photoSVG(i){const c=i%2?'#34ebb8':'#ffbd45';return `<svg viewBox="0 0 140 76" width="100%" height="100%"><rect width="140" height="76" fill="#121628"/><path d="M0 58 Q36 20 72 42 T140 16" fill="none" stroke="${c}" stroke-width="2"/><circle cx="${44+i*48}" cy="36" r="6" fill="${c}" fill-opacity="0.3" stroke="${c}"/></svg>`;}
+
+function render(){
+  const ag=agents.find(a=>a.id===selectedId)||agents[0];
+  const col=C[ag.status];
+  const wc=document.getElementById('whisperCard');
+  wc.style.setProperty('--accent',col);
+  wc.innerHTML=`
+    <div class="wc-top">
+      <div style="display:flex;align-items:center;gap:9px">
+        ${svgE(ag.id,col,28)}
+        <div>
+          <div class="wc-name">${ag.name}</div>
+          <div style="display:flex;align-items:center;gap:6px">
+            <span class="mono" style="font-size:8px;color:${col}">${L[ag.status]} · ${ag.model}</span>
+            ${bars(ag.energy,col)}
+          </div>
+        </div>
+      </div>
+      <button class="hud-btn" style="color:var(--ink)" onclick="openSheet()">HILO ↗</button>
+    </div>
+    <div class="wc-msg" onclick="openSheet()">${ag.notice?ag.notice.text:ag.task}</div>
+    ${ag.notice?.perm
+      ? `<button class="wc-unlock" onclick="approvePerm('${ag.id}')">DESBLOQUEAR Y CONCEDER PERMISO ✓</button>`
+      : `<form class="wc-actions" onsubmit="sendWhisper(event)">
+          <input class="wc-in" id="whIn" placeholder="${ag.status==='working'?'Encolar para '+ag.name+'…':'Responder a '+ag.name+'…'}" autocomplete="off">
+          <button class="wc-send" type="submit">ENVIAR</button>
+        </form>`}`;
+  renderSheet();
+  renderAgenda();
+}
+
+function renderSheet(){
+  const ag=agents.find(a=>a.id===selectedId)||agents[0];
+  const col=C[ag.status];
+  document.getElementById('csHead').innerHTML=`
+    <div style="display:flex;align-items:center;gap:9px">
+      ${svgE(ag.id,col,26)}
+      <div>
+        <div style="font-size:15.5px;font-weight:700">${ag.name}</div>
+        <div class="mono" style="font-size:7.8px;color:${col}">${L[ag.status]} · ${ag.model} ${ag.energy}/5</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:6px">
+      ${ag.status==='working'?`<button class="hud-btn" style="color:var(--blocked);border-color:rgba(255,79,117,0.45)" onclick="interruptAg('${ag.id}')">PARAR</button>`:''}
+      <button class="hud-btn" style="color:var(--ink)" onclick="closeSheet()">CONSEJO ✕</button>
+    </div>`;
+  const feed=document.getElementById('csFeed');
+  feed.innerHTML=ag.messages.map(m=>{
+    const tk=m.ticks==='sending'?'◔':m.ticks==='sent'?'✓':m.ticks==='delivered'?'✓✓':m.ticks==='read'?'✓✓':'';
+    const alb=m.album?`<div class="album">${m.album.map((l,i)=>`<div class="aphoto" onclick="showToast('ÁLBUM: ${l}')">${photoSVG(i)}<span>${l}</span></div>`).join('')}</div>`:'';
+    return `<div class="msg ${m.from} ${m.queued?'queued':''}">
+      ${m.queued?'<div class="mono" style="font-size:7.5px;color:var(--waiting);margin-bottom:2px">EN COLA</div>':''}
+      <div>${m.text}</div>${alb}
+      <div class="mfoot">
+        <button class="cp" onclick="copyTxt('${m.text.replace(/'/g,"\\'")}')">COPIAR</button>
+        <span>${m.time}</span>
+        ${tk?`<span class="ticks ${m.ticks==='read'?'read':''}">${tk}</span>`:''}
+      </div>
+    </div>`;
+  }).join('');
+  feed.scrollTop=feed.scrollHeight;
+}
+
+function renderAgenda(){
+  const groups=[
+    ['ANCLADOS',agents.filter(a=>a.pinned)],
+    ['NECESITAN ATENCIÓN',agents.filter(a=>!a.pinned&&(a.status==='waiting'||a.status==='blocked'))],
+    ['TRABAJANDO',agents.filter(a=>!a.pinned&&a.status==='working')],
+    ['TERMINADOS (24H)',agents.filter(a=>!a.pinned&&a.status==='resting')],
+    ['INACTIVOS',agents.filter(a=>!a.pinned&&a.status==='inactive')]
+  ];
+  document.getElementById('agBody').innerHTML=groups.filter(g=>g[1].length).map(([t,items])=>`
+    <div class="mono" style="font-size:8px;color:var(--sub);margin:6px 0 4px">${t} (${items.length})</div>
+    ${items.map(a=>`<div class="sw-wrap">
+      <div class="sw-bg">
+        <button class="sw-btn pin" onclick="actPin('${a.id}')">${a.pinned?'QUITAR':'ANCLAR'}</button>
+        <button class="sw-btn ren" onclick="actRen('${a.id}')">RENOMBRAR</button>
+        <button class="sw-btn stp" onclick="actStop('${a.id}')">PARAR</button>
+      </div>
+      <div class="sw-row" onclick="toggleSw(this)" ondblclick="closeOv('agOv');selectAg('${a.id}')">
+        ${svgE(a.id,C[a.status],24)}
+        <div style="flex:1;min-width:0">
+          <div style="font-size:13px;font-weight:700">${a.name}</div>
+          <div style="font-size:10.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${a.model.toUpperCase()} · ${a.energy}/5 · ${a.task}</div>
+        </div>
+        <span class="mono" style="font-size:8px;color:var(--sub)">⇄</span>
+      </div>
+    </div>`).join('')}
+  `).join('');
+}
+
+function selectAg(id){selectedId=id;const a=agents.find(x=>x.id===id);if(a&&a.unread)a.unread=false;render();}
+function openSheet(){document.getElementById('chatSheet').classList.add('open');}
+function closeSheet(){document.getElementById('chatSheet').classList.remove('open');}
+function sendText(txt){
+  const ag=agents.find(a=>a.id===selectedId);
+  const msg={from:'user',text:txt,time:'Ahora',ticks:'sending',queued:ag.status==='working'};
+  ag.messages.push(msg);
+  if(ag.status==='waiting'){ag.status='working';ag.notice=null;ag.task='Ejecutando: '+txt;ag.br=50;}
+  render();showToast('TRANSMITIDO AL ORBE');
+  setTimeout(()=>{msg.ticks='sent';renderSheet();},300);
+  setTimeout(()=>{msg.ticks='delivered';renderSheet();},700);
+  setTimeout(()=>{msg.ticks='read';renderSheet();},1200);
+}
+function sendWhisper(e){e.preventDefault();const i=document.getElementById('whIn'),v=i.value.trim();if(!v)return;i.value='';sendText(v);}
+document.getElementById('sheetForm').addEventListener('submit',e=>{e.preventDefault();const i=document.getElementById('sheetInput'),v=i.value.trim();if(!v)return;i.value='';sendText(v);});
+function approvePerm(id){const a=agents.find(x=>x.id===id);a.status='working';a.notice=null;a.task='Desbloqueado · publicando versión 2.4';a.br=50;a.messages.push({from:'user',text:'Permiso concedido.',time:'Ahora',ticks:'read'});render();showToast('ORBE DESBLOQUEADO ✓');}
+function interruptAg(id){const a=agents.find(x=>x.id===id);a.status='waiting';a.notice={tag:'INTERRUMPIDO',text:'Ejecución detenida en punto seguro.'};a.br=62;render();showToast('INTERRUMPIDO');}
+function toggleSw(el){const w=el.classList.contains('open');document.querySelectorAll('.sw-row.open').forEach(r=>r.classList.remove('open'));if(!w)el.classList.add('open');}
+function actPin(id){const a=agents.find(x=>x.id===id);a.pinned=!a.pinned;render();}
+function actRen(id){const a=agents.find(x=>x.id===id);const n=prompt('Renombrar:',a.name);if(n&&n.trim()){a.name=n.trim();render();}}
+function actStop(id){const a=agents.find(x=>x.id===id);a.status='resting';a.notice=null;a.task='En descanso';a.br=28;render();}
+function copyTxt(t){if(navigator.clipboard)navigator.clipboard.writeText(t).catch(()=>{});showToast('COPIADO');}
+function openOv(id){document.getElementById(id).classList.add('open');}
+function closeOv(id){document.getElementById(id).classList.remove('open');}
+document.querySelectorAll('#clsP .ch').forEach(b=>b.onclick=()=>{document.querySelectorAll('#clsP .ch').forEach(x=>x.classList.remove('on'));b.classList.add('on');});
+document.querySelectorAll('#engP button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#engP button').forEach(x=>x.classList.remove('on'));b.classList.add('on');});
+document.getElementById('rLaunch').onclick=()=>{
+  const name=document.getElementById('rSub').value.trim()||'Nuevo orbe';
+  const txt=document.getElementById('rTxt').value.trim();
+  const model=document.querySelector('#clsP .on')?.dataset.v||'Core';
+  const energy=Number(document.querySelector('#engP .on')?.dataset.l||4);
+  const id=name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+agents.length;
+  agents.push({id,name,status:'working',pinned:false,model,energy,bx:206,by:340,br:46,phase:Math.random()*6,task:txt,messages:[{from:'user',text:txt,time:'Ahora',ticks:'read'}]});
+  closeOv('recOv');selectAg(id);showToast('NUEVO ORBE DESPERTADO');
+};
+let tt;function showToast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2000);}
+
+/* Multi-Orb Living Council Canvas — Every Agent is its own Breathing Liquid Consciousness */
+const canvas=document.getElementById('councilCanvas'),ctx=canvas.getContext('2d');
+function sizeC(){const dpr=Math.min(window.devicePixelRatio||1,2);canvas.width=Math.round(canvas.clientWidth*dpr);canvas.height=Math.round(canvas.clientHeight*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);}
+sizeC();
+
+let hitOrbs=[];
+canvas.addEventListener('click',e=>{
+  const r=canvas.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;
+  for(let i=hitOrbs.length-1;i>=0;i--){
+    const o=hitOrbs[i];
+    if(Math.hypot(mx-o.x,my-o.y)<=o.r+10){
+      if(o.id===selectedId) openSheet(); else selectAg(o.id);
+      return;
+    }
+  }
+});
+
+function drawSentientOrb(ag,x,y,r,t,isSel){
+  const col=C[ag.status];
+  const isRest=ag.status==='resting';
+  const isWait=ag.status==='waiting';
+  const isBlock=ag.status==='blocked';
+
+  // Expanding heartbeat aura for urgent orbs
+  if(isWait||isBlock){
+    for(let k=0;k<2;k++){
+      const ph=(t*(isBlock?0.9:0.65)+k*0.5+ag.phase)%1;
+      ctx.beginPath();ctx.arc(x,y,r+ph*34,0,Math.PI*2);
+      ctx.strokeStyle=col;ctx.globalAlpha=(1-ph)*0.45;ctx.lineWidth=1.5;ctx.stroke();
+    }
+    ctx.globalAlpha=1;
+  }
+
+  // Soft ambient glow
+  const glow=ctx.createRadialGradient(x,y,r*0.2,x,y,r*1.85);
+  glow.addColorStop(0,col+(isRest?'28':'4a'));
+  glow.addColorStop(1,'rgba(5,6,11,0)');
+  ctx.fillStyle=glow;ctx.beginPath();ctx.arc(x,y,r*1.85,0,Math.PI*2);ctx.fill();
+
+  // Organic morphing liquid sphere clip
+  ctx.save();
+  ctx.beginPath();
+  const steps=64;
+  for(let i=0;i<=steps;i++){
+    const a=(i/steps)*Math.PI*2;
+    const amp=isBlock?3.6:(isRest?1.2:2.6);
+    const rr=r+Math.sin(a*3+t*1.8+ag.phase)*amp+Math.cos(a*5-t*2.2+ag.phase)*(amp*0.55);
+    const px=x+Math.cos(a)*rr,py=y+Math.sin(a)*rr;
+    i===0?ctx.moveTo(px,py):ctx.lineTo(px,py);
+  }
+  ctx.closePath();
+  ctx.clip();
+
+  // Translucent core
+  const base=ctx.createRadialGradient(x-r*0.28,y-r*0.3,2,x,y,r*1.15);
+  base.addColorStop(0,'#ffffff');
+  base.addColorStop(0.32,col);
+  base.addColorStop(1,'#090b16');
+  ctx.globalAlpha=isRest?0.58:0.95;
+  ctx.fillStyle=base;ctx.fillRect(x-r*1.3,y-r*1.3,r*2.6,r*2.6);
+
+  // Internal swirling cloud lobe
+  ctx.globalCompositeOperation='lighter';
+  for(let k=0;k<3;k++){
+    const ang=t*(0.8+k*0.25)*(k%2?1:-1)+ag.phase+k*2;
+    const bx=x+Math.cos(ang)*r*0.32,by=y+Math.sin(ang)*r*0.32;
+    const g=ctx.createRadialGradient(bx,by,1,bx,by,r*0.65);
+    g.addColorStop(0,'rgba(255,255,255,0.45)');g.addColorStop(0.5,col+'55');g.addColorStop(1,'transparent');
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(bx,by,r*0.65,0,Math.PI*2);ctx.fill();
+  }
+  ctx.restore();
+
+  // Crisp selection ring or blocked lock halo
+  if(isBlock){
+    ctx.save();ctx.beginPath();ctx.setLineDash([7,5]);ctx.arc(x,y,r+8,t*0.5,t*0.5+Math.PI*2);
+    ctx.strokeStyle='#ff4f75';ctx.lineWidth=1.8;ctx.stroke();ctx.restore();
+  } else if(isSel){
+    ctx.save();ctx.beginPath();ctx.arc(x,y,r+6,0,Math.PI*2);
+    ctx.strokeStyle='rgba(255,255,255,0.55)';ctx.lineWidth=1.2;ctx.stroke();ctx.restore();
+  }
+
+  // Unread beacon on resting orb
+  if(ag.unread){
+    ctx.beginPath();ctx.arc(x+r*0.72,y-r*0.72,5,0,Math.PI*2);
+    ctx.fillStyle='#ffbd45';ctx.fill();
+  }
+
+  // Label below each orb
+  ctx.save();
+  ctx.font=`${isSel?'700':'500'} ${isRest?10.5:12.5}px "Space Grotesk",sans-serif`;
+  ctx.fillStyle=isSel?'#ffffff':(isRest?'#8b93a8':'#dce2f2');
+  ctx.textAlign='center';
+  ctx.fillText(ag.name,x,y+r+18);
+  ctx.font='600 8px "JetBrains Mono",monospace';
+  ctx.fillStyle=col;
+  ctx.fillText(ag.unread?'SIN LEER':L[ag.status],x,y+r+30);
+  ctx.restore();
+}
+
+function loop(now){
+  const t=now/1000;
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  ctx.clearRect(0,0,w,h);
+
+  // Subtle floating depth connection lines between active orbs
+  const visible=agents.filter(a=>a.status!=='inactive');
+  const posList=visible.map(ag=>{
+    const x=ag.bx+Math.sin(t*0.7+ag.phase)*9;
+    const y=ag.by+Math.cos(t*0.85+ag.phase*1.3)*8;
+    const r=ag.br*(1+0.045*Math.sin(t*1.4+ag.phase))*(ag.id===selectedId?1.08:1);
+    return{ag,x,y,r};
+  });
+
+  ctx.save();
+  ctx.strokeStyle='rgba(255,255,255,0.05)';ctx.lineWidth=1;
+  for(let i=0;i<posList.length;i++){
+    for(let j=i+1;j<posList.length;j++){
+      const d=Math.hypot(posList[i].x-posList[j].x,posList[i].y-posList[j].y);
+      if(d<220){ctx.beginPath();ctx.moveTo(posList[i].x,posList[i].y);ctx.lineTo(posList[j].x,posList[j].y);ctx.stroke();}
+    }
+  }
+  ctx.restore();
+
+  hitOrbs=[];
+  for(const o of posList){
+    drawSentientOrb(o.ag,o.x,o.y,o.r,t,o.ag.id===selectedId);
+    hitOrbs.push({id:o.ag.id,x:o.x,y:o.y,r:o.r});
+  }
+  requestAnimationFrame(loop);
+}
+render();
+requestAnimationFrame(loop);
+window.AGENT_CHAT_ADAPTER.applyUsageToDOM();
+</script>
+</body>
+</html>

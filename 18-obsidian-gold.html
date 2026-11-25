@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Agent Hub — 18 · Obsidiana y Latón</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=JetBrains+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --obsidian: #09090b;
+    --carbon: #121216;
+    --velvet: #19181e;
+    --ivory: #f4efe6;
+    --bronze: #a49270;
+    --gold: #d8b268;
+    --gold-line: rgba(216, 178, 104, 0.24);
+    --gold-hi: rgba(216, 178, 104, 0.56);
+    --working: #44d19f;
+    --waiting: #e8bc66;
+    --blocked: #e25365;
+    --resting: #7e7b77;
+    --blue: #7ab7ff;
+    --serif: 'Cormorant Garamond', Georgia, serif;
+    --sans: 'Manrope', system-ui, sans-serif;
+    --mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    min-height: 100%; background: #040405; color: var(--ivory); font-family: var(--sans);
+    display: flex; align-items: center; justify-content: center; padding: 12px 0;
+  }
+  .shell {
+    position: relative; width: 412px; height: 915px; flex-shrink: 0; overflow: hidden;
+    background: radial-gradient(ellipse 95% 44% at 50% 16%, #1f1a12 0%, #0d0c0f 48%, #09090b 100%);
+    border-radius: 34px; border: 1px solid var(--gold-line);
+    box-shadow: 0 40px 110px rgba(0, 0, 0, 0.94), inset 0 1px 0 rgba(216, 178, 104, 0.26);
+    display: flex; flex-direction: column;
+  }
+  @media (max-width: 440px) {
+    html, body { height: 100%; padding: 0; overflow: hidden; }
+    .shell { width: 100vw; height: 100dvh; border-radius: 0; border: none; }
+  }
+  .mono { font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.16em; font-size: 8.5px; }
+
+  /* Executive Gold Hairline Header */
+  .lux-head {
+    padding: 15px 18px 10px; display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--gold-line); flex-shrink: 0;
+  }
+  .lux-brand { font-family: var(--serif); font-size: 24px; font-weight: 600; letter-spacing: 0.06em; color: var(--gold); }
+  .lux-right { display: flex; align-items: center; gap: 10px; }
+  .gold-btn {
+    background: none; border: 1px solid var(--gold-line); color: var(--ivory);
+    padding: 5px 10px; border-radius: 2px; font-family: var(--mono); font-size: 8.5px;
+    letter-spacing: 0.14em; cursor: pointer; transition: border-color 0.2s, color 0.2s;
+  }
+  .gold-btn:hover { border-color: var(--gold); color: var(--gold); }
+
+  /* Golden Armillary Dust Sphere (290px) */
+  .armillary { position: relative; height: 290px; flex-shrink: 0; }
+  #canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; }
+  .uso-corner {
+    position: absolute; bottom: 10px; left: 16px; right: 16px; z-index: 10;
+    display: flex; justify-content: space-between; pointer-events: none;
+  }
+  .uso-tag {
+    pointer-events: auto; cursor: pointer; color: var(--bronze); font-size: 8.2px;
+    border-bottom: 1px solid var(--gold-line); padding-bottom: 2px;
+  }
+  .uso-tag strong { color: var(--gold); font-weight: 500; }
+
+  /* Brushed Brass '+' Reception Medallion */
+  .brass-plus {
+    position: absolute; left: 50%; top: 49%; transform: translate(-50%, -50%);
+    width: 48px; height: 48px; border-radius: 50%; z-index: 12; cursor: pointer;
+    border: 1px solid var(--gold);
+    background: radial-gradient(circle at 30% 28%, rgba(216, 178, 104, 0.28), rgba(18, 16, 14, 0.84) 70%);
+    backdrop-filter: blur(8px); color: var(--gold); font-family: var(--serif); font-size: 28px;
+    display: grid; place-items: center;
+    box-shadow: 0 0 34px rgba(216, 178, 104, 0.24), inset 0 1px 1px rgba(244, 239, 230, 0.35);
+    transition: transform 0.22s;
+  }
+  .brass-plus:hover { transform: translate(-50%, -50%) scale(1.08); }
+
+  /* Sleek Carbon Executive Roster Strip */
+  .roster-band {
+    padding: 0 14px 10px; display: flex; flex-direction: column; gap: 7px; flex-shrink: 0;
+  }
+  .exec-row {
+    display: flex; align-items: center; gap: 10px; padding: 9px 12px;
+    background: linear-gradient(90deg, rgba(22, 20, 18, 0.94), rgba(15, 15, 18, 0.88));
+    border: 1px solid rgba(216, 178, 104, 0.14); border-left: 2.5px solid var(--accent);
+    cursor: pointer; transition: border-color 0.2s, background 0.2s;
+  }
+  .exec-row.selected {
+    border-color: var(--gold-hi); border-left-color: var(--accent);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 12%, #191714), #131317);
+  }
+  .er-mid { flex: 1; min-width: 0; }
+  .er-name { font-family: var(--serif); font-size: 17px; font-weight: 600; letter-spacing: 0.01em; display: flex; align-items: center; gap: 7px; }
+  .er-task { font-size: 11px; color: var(--bronze); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .er-right { text-align: right; flex-shrink: 0; }
+  .bars { display: inline-flex; gap: 2px; margin-top: 3px; }
+  .bars i { width: 5px; height: 2px; background: rgba(216,178,104,0.2); display: block; }
+  .mini-strip {
+    display: flex; gap: 7px; overflow-x: auto; scrollbar-width: none;
+  }
+  .mini-chip {
+    flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px;
+    background: #121216; border: 1px solid rgba(216,178,104,0.16); color: var(--ivory);
+    font-size: 11px; cursor: pointer;
+  }
+  .mini-chip.active { border-color: var(--accent); }
+  .gold-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--gold); }
+
+  /* Private Concierge Chat Sheet */
+  .concierge-chat {
+    flex: 1; min-height: 0; margin: 0 14px 14px;
+    background: linear-gradient(180deg, #141317 0%, #0c0c0f 100%);
+    border: 1px solid var(--gold-line);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .cc-head {
+    padding: 10px 14px 9px; border-bottom: 1px solid var(--gold-line);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .cc-name { font-family: var(--serif); font-size: 19px; font-weight: 600; color: var(--ivory); }
+  .cc-feed { flex: 1; overflow-y: auto; padding: 11px 14px; display: flex; flex-direction: column; gap: 10px; }
+  .gold-notice {
+    padding: 10px 13px; background: rgba(216, 178, 104, 0.08);
+    border: 1px solid color-mix(in srgb, var(--accent) 46%, transparent);
+    border-left: 2.5px solid var(--accent);
+  }
+  .gn-q { font-family: var(--serif); font-style: italic; font-size: 17px; line-height: 1.32; color: var(--ivory); margin-top: 3px; }
+  .lux-cta {
+    margin-top: 8px; padding: 6px 12px; border: 1px solid var(--working);
+    background: rgba(68, 209, 159, 0.12); color: var(--working);
+    font-family: var(--mono); font-size: 8.2px; cursor: pointer;
+  }
+  .msg { max-width: 88%; padding: 9px 12px; font-size: 12.5px; line-height: 1.42; }
+  .msg.agent { align-self: flex-start; background: #1a191f; border: 1px solid rgba(216,178,104,0.14); }
+  .msg.user { align-self: flex-end; background: rgba(216, 178, 104, 0.14); border: 1px solid rgba(216,178,104,0.34); }
+  .msg.queued { border: 1px dashed var(--gold); background: rgba(216,178,104,0.08); }
+  .mfoot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; font-family: var(--mono); font-size: 7.5px; color: var(--bronze); }
+  .cp { background: none; border: none; color: inherit; font: inherit; cursor: pointer; }
+  .ticks.read { color: var(--blue); }
+  .album { display: flex; gap: 8px; margin-top: 7px; }
+  .aphoto { width: 88px; height: 50px; border: 1px solid var(--gold-line); position: relative; cursor: pointer; overflow: hidden; }
+  .aphoto span { position: absolute; bottom: 2px; left: 5px; font-family: var(--mono); font-size: 6.5px; color: var(--ivory); }
+
+  .cc-form {
+    padding: 9px 11px 11px; border-top: 1px solid var(--gold-line);
+    display: flex; gap: 8px; background: #0a0a0c;
+  }
+  .cc-in {
+    flex: 1; height: 36px; border: 1px solid rgba(216,178,104,0.22); background: #131317;
+    color: var(--ivory); padding: 0 11px; font-family: var(--sans); font-size: 12.5px; outline: none;
+  }
+  .cc-send {
+    height: 36px; padding: 0 14px; border: 1px solid var(--gold);
+    background: var(--gold); color: #09090b; font-family: var(--mono); font-weight: 600; font-size: 8.8px; cursor: pointer;
+  }
+
+  /* Overlays */
+  .overlay { position: absolute; inset: 0; z-index: 50; background: rgba(5,5,7,0.86); backdrop-filter: blur(14px); display: none; flex-direction: column; justify-content: flex-end; padding: 12px; }
+  .overlay.open { display: flex; }
+  .modal { background: #111115; border: 1px solid var(--gold-hi); padding: 17px; max-height: 86%; overflow-y: auto; display: flex; flex-direction: column; gap: 11px; }
+  .flbl { display: block; color: var(--bronze); font-size: 8px; margin-bottom: 4px; }
+  .fin, .fta { width: 100%; border: 1px solid var(--gold-line); background: #0a0a0c; color: var(--ivory); padding: 9px 10px; font-family: var(--sans); font-size: 12.5px; outline: none; }
+  .fta { min-height: 60px; resize: none; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ch { padding: 5px 9px; border: 1px solid var(--gold-line); background: none; color: var(--bronze); font-family: var(--mono); font-size: 8.5px; cursor: pointer; }
+  .ch.on { border-color: var(--gold); background: rgba(216,178,104,0.18); color: var(--ivory); }
+  .e5 { display: grid; grid-template-columns: repeat(5,1fr); gap: 5px; }
+  .e5 button { padding: 7px 2px; border: 1px solid var(--gold-line); background: none; color: var(--bronze); font-family: var(--mono); font-size: 8px; cursor: pointer; }
+  .e5 button.on { border-color: var(--gold); background: var(--gold); color: #09090b; font-weight: 600; }
+  .sw-wrap { position: relative; overflow: hidden; margin-bottom: 6px; border: 1px solid var(--gold-line); }
+  .sw-bg { position: absolute; inset: 0 0 0 auto; display: flex; z-index: 1; }
+  .sw-btn { border: none; padding: 0 10px; font-family: var(--mono); font-size: 7.8px; color: #09090b; cursor: pointer; }
+  .sw-btn.pin { background: #d8b268; }
+  .sw-btn.ren { background: #f4efe6; }
+  .sw-btn.stp { background: #e25365; color: #fff; }
+  .sw-row { position: relative; z-index: 2; display: flex; align-items: center; gap: 9px; padding: 9px 10px; background: #141317; transition: transform 0.2s ease; cursor: pointer; }
+  .sw-row.open { transform: translateX(-180px); }
+  .toast { position: absolute; top: 58px; left: 50%; transform: translateX(-50%); z-index: 70; padding: 6px 13px; border: 1px solid var(--gold); background: #0e0d10; color: var(--gold); font-family: var(--mono); font-size: 8.2px; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="toast mono" id="toast"></div>
+
+  <header class="lux-head">
+    <span class="lux-brand">AGENT HUB</span>
+    <div class="lux-right">
+      <button class="gold-btn" onclick="openOv('agOv')">AGENDA · VII</button>
+    </div>
+  </header>
+
+  <section class="armillary">
+    <canvas id="canvas"></canvas>
+    <button class="brass-plus" onclick="openOv('recOv')" aria-label="Nuevo encargo">+</button>
+    <div class="uso-corner">
+      <span class="mono uso-tag" onclick="showToast('VENTANA 5H: 38% · REINICIO 19:20')">5H <strong>38%</strong> · 19:20</span>
+      <span class="mono uso-tag" onclick="showToast('SEMANA: 61% · REINICIO LUN 09:00')">SEM <strong>61%</strong> · LUN</span>
+    </div>
+  </section>
+
+  <!-- Executive Carbon Roster -->
+  <section class="roster-band">
+    <div id="urgentRows"></div>
+    <div class="mini-strip" id="otherStrip"></div>
+  </section>
+
+  <!-- Private Concierge Chat -->
+  <section class="concierge-chat">
+    <div class="cc-head" id="ccHead"></div>
+    <div class="cc-feed" id="ccFeed"></div>
+    <form class="cc-form" id="chatForm">
+      <input class="cc-in" id="chatInput" placeholder="Responder al agente…" autocomplete="off">
+      <button class="cc-send" type="submit">ENVIAR</button>
+    </form>
+  </section>
+
+  <!-- Reception Modal -->
+  <div class="overlay" id="recOv">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><div class="mono" style="color:var(--gold)">RECEPCIÓN PRIVADA</div><div style="font-family:var(--serif);font-size:22px">Nuevo encargo</div></div>
+        <button class="gold-btn" onclick="closeOv('recOv')">CERRAR</button>
+      </div>
+      <div><label class="mono flbl">ASUNTO</label><input class="fin" id="rSub" value="Auditar tiempos de respuesta API"></div>
+      <div><label class="mono flbl">DIRECTRICES</label><textarea class="fta" id="rTxt">Medir latencia p95 en los endpoints principales y generar informe breve.</textarea></div>
+      <div><label class="mono flbl">ADJUNTOS Y EQUIPO</label>
+        <div class="chips">
+          <button type="button" class="ch on" onclick="this.classList.toggle('on')">📷 metricas.png</button>
+          <button type="button" class="ch on" onclick="this.classList.toggle('on')">BACKEND</button>
+          <button type="button" class="ch on" onclick="this.classList.toggle('on')">BACKEND</button>
+          <button type="button" class="ch" onclick="this.classList.toggle('on')">GIT</button>
+        </div>
+      </div>
+      <div><label class="mono flbl">CLASE</label>
+        <div class="chips" id="clsP">
+          <button type="button" class="ch" data-v="Apex">APEX</button>
+          <button type="button" class="ch on" data-v="Core">CORE</button>
+          <button type="button" class="ch" data-v="Pulse">PULSE</button>
+          <button type="button" class="ch" data-v="Spark">SPARK</button>
+        </div>
+      </div>
+      <div><label class="mono flbl">ENERGÍA (5 NIVELES)</label>
+        <div class="e5" id="engP">
+          <button type="button" data-l="1">I</button>
+          <button type="button" data-l="2">II</button>
+          <button type="button" data-l="3">III</button>
+          <button type="button" class="on" data-l="4">IV</button>
+          <button type="button" data-l="5">V</button>
+        </div>
+      </div>
+      <button class="cc-send" style="height:40px;width:100%" id="rLaunch">ENCOMENDAR</button>
+    </div>
+  </div>
+
+  <!-- Agenda Modal -->
+  <div class="overlay" id="agOv">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><div class="mono" style="color:var(--bronze)">TOCA FILA PARA DESLIZAR</div><div style="font-family:var(--serif);font-size:22px">Agenda</div></div>
+        <button class="gold-btn" onclick="closeOv('agOv')">CERRAR</button>
+      </div>
+      <div id="agBody"></div>
+    </div>
+  </div>
+</div>
+
+<script src="./mock-data.js"></script>
+<script>
+const C={working:'#44d19f',waiting:'#e8bc66',blocked:'#e25365',resting:'#7e7b77',inactive:'#575552'};
+const L={working:'TRABAJANDO',waiting:'TE ESPERA',blocked:'BLOQUEADO',resting:'DESCANSO',inactive:'INACTIVO'};
+const agents = window.AGENT_CHAT_ADAPTER.buildAgents();
+let selectedId=window.AGENT_CHAT_ADAPTER.firstAgentId();
+
+function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return Math.abs(h);}
+function spec(id){const h=hash(id);return{sides:3+(h%4),rings:1+((h>>3)%3),dots:2+((h>>6)%5),rot:((h>>10)%60)*Math.PI/180};}
+function svgE(id,col,sz=26){
+  const s=spec(id);let rg='',dt='';const pts=[];
+  for(let r=0;r<s.rings;r++)rg+=`<circle cx="20" cy="20" r="${(16-r*3.2).toFixed(1)}" fill="none" stroke="${col}" stroke-opacity="${(0.35+r*0.22).toFixed(2)}" stroke-width="0.95"/>`;
+  for(let i=0;i<s.sides;i++){const a=s.rot+i*Math.PI*2/s.sides-Math.PI/2;pts.push(`${(20+Math.cos(a)*9.2).toFixed(1)},${(20+Math.sin(a)*9.2).toFixed(1)}`);}
+  for(let i=0;i<s.dots;i++){const a=s.rot+i*Math.PI*2/s.dots;dt+=`<circle cx="${(20+Math.cos(a)*16).toFixed(1)}" cy="${(20+Math.sin(a)*16).toFixed(1)}" r="1.4" fill="${col}"/>`;}
+  return `<svg width="${sz}" height="${sz}" viewBox="0 0 40 40">${rg}<polygon points="${pts.join(' ')}" fill="${col}" fill-opacity="0.16" stroke="${col}" stroke-width="1.25"/>${dt}</svg>`;
+}
+function drawE(ctx,id,x,y,r,col,al,hi){
+  const s=spec(id);ctx.save();ctx.translate(x,y);ctx.globalAlpha=al;
+  ctx.beginPath();ctx.arc(0,0,r+2.5,0,Math.PI*2);ctx.fillStyle='#09090b';ctx.fill();
+  if(hi){ctx.strokeStyle=col;ctx.lineWidth=1.4;ctx.stroke();}
+  for(let i=0;i<s.rings;i++){ctx.beginPath();ctx.arc(0,0,r*(1-i*0.2),0,Math.PI*2);ctx.strokeStyle=col;ctx.globalAlpha=al*(0.35+i*0.22);ctx.lineWidth=0.95;ctx.stroke();}
+  ctx.globalAlpha=al;ctx.beginPath();
+  for(let i=0;i<s.sides;i++){const a=s.rot+i*Math.PI*2/s.sides-Math.PI/2;const px=Math.cos(a)*r*0.58,py=Math.sin(a)*r*0.58;i?ctx.lineTo(px,py):ctx.moveTo(px,py);}
+  ctx.closePath();ctx.fillStyle=col;ctx.globalAlpha=al*0.2;ctx.fill();ctx.globalAlpha=al;ctx.strokeStyle=col;ctx.lineWidth=1.2;ctx.stroke();
+  for(let i=0;i<s.dots;i++){const a=s.rot+i*Math.PI*2/s.dots;ctx.beginPath();ctx.arc(Math.cos(a)*r,Math.sin(a)*r,1.35,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();}
+  ctx.restore();
+}
+function bars(n,col){let o='<span class="bars">';for(let i=1;i<=5;i++)o+=`<i style="${i<=n?'background:'+col:''}"></i>`;return o+'</span>';}
+function thumb(i){const c=i%2?'#44d19f':'#e8bc66';return `<svg viewBox="0 0 90 52" width="100%" height="100%"><rect width="90" height="52" fill="#151412"/><path d="M0 38 Q26 18 48 30 T90 15" fill="none" stroke="${c}" stroke-width="1.4"/><circle cx="${28+i*28}" cy="26" r="4.5" fill="${c}" fill-opacity="0.22" stroke="${c}"/></svg>`;}
+
+function render(){
+  const urg=agents.filter(a=>a.status==='waiting'||a.status==='blocked');
+  const shown=urg.length?urg:agents.filter(a=>a.status==='working').slice(0,2);
+  document.getElementById('urgentRows').innerHTML=shown.map(a=>{
+    const col=C[a.status];
+    return `<div class="exec-row ${a.id===selectedId?'selected':''}" style="--accent:${col}" onclick="selectAg('${a.id}')">
+      ${svgE(a.id,col,28)}
+      <div class="er-mid">
+        <div class="er-name">${a.name}</div>
+        <div class="er-task">${a.notice?a.notice.text:a.task}</div>
+      </div>
+      <div class="er-right">
+        <div class="mono" style="font-size:7.8px;color:${col}">${a.model}</div>
+        ${bars(a.energy,col)}
+      </div>
+    </div>`;
+  }).join('');
+
+  const others=agents.filter(a=>!shown.includes(a)&&a.status!=='inactive');
+  document.getElementById('otherStrip').innerHTML=others.map(a=>{
+    const col=C[a.status];
+    return `<button class="mini-chip ${a.id===selectedId?'active':''}" style="--accent:${col}" onclick="selectAg('${a.id}')">
+      ${svgE(a.id,col,18)}<span>${a.name}</span>${a.unread?'<i class="gold-dot"></i>':''}
+    </button>`;
+  }).join('');
+
+  const ag=agents.find(a=>a.id===selectedId)||agents[0];
+  const col=C[ag.status];
+  document.getElementById('ccHead').innerHTML=`
+    <div style="display:flex;align-items:center;gap:9px;min-width:0">
+      ${svgE(ag.id,col,26)}
+      <div style="min-width:0">
+        <div class="cc-name">${ag.name}</div>
+        <div class="mono" style="font-size:7.8px;color:${col}">${L[ag.status]} · ${ag.model} · ${ag.energy}/5</div>
+      </div>
+    </div>
+    ${ag.status==='working'?`<button class="gold-btn" style="border-color:var(--blocked);color:var(--blocked)" onclick="interruptAg('${ag.id}')">INTERRUMPIR</button>`:`<span class="mono" style="color:var(--bronze)">PRIVADO</span>`}`;
+
+  let html='';
+  if(ag.notice){
+    html+=`<div class="gold-notice" style="--accent:${col}">
+      <div class="mono" style="font-size:7.8px;color:${col}">◆ ${ag.notice.tag}</div>
+      <div class="gn-q">${ag.notice.text}</div>
+      ${ag.notice.perm?`<button class="lux-cta" onclick="approvePerm('${ag.id}')">CONCEDER AUTORIZACIÓN ✓</button>`:''}
+    </div>`;
+  }
+  html+=ag.messages.map(m=>{
+    const tk=m.ticks==='sending'?'◔':m.ticks==='sent'?'✓':m.ticks==='delivered'?'✓✓':m.ticks==='read'?'✓✓':'';
+    const alb=m.album?`<div class="album">${m.album.map((l,i)=>`<div class="aphoto" onclick="showToast('LÁMINA: ${l}')">${thumb(i)}<span>${l}</span></div>`).join('')}</div>`:'';
+    return `<div class="msg ${m.from} ${m.queued?'queued':''}">
+      ${m.queued?'<div class="mono" style="font-size:7.2px;color:var(--gold);margin-bottom:2px">EN COLA</div>':''}
+      <div>${m.text}</div>${alb}
+      <div class="mfoot">
+        <button class="cp" onclick="copyTxt('${m.text.replace(/'/g,"\\'")}')">COPIAR</button>
+        <span>${m.time}</span>
+        ${tk?`<span class="ticks ${m.ticks==='read'?'read':''}">${tk}</span>`:''}
+      </div>
+    </div>`;
+  }).join('');
+  const feed=document.getElementById('ccFeed');
+  feed.innerHTML=html;feed.scrollTop=feed.scrollHeight;
+  document.getElementById('chatInput').placeholder=ag.status==='working'?`Encolar para ${ag.name}…`:`Responder a ${ag.name}…`;
+
+  const groups=[
+    ['ANCLADOS',agents.filter(a=>a.pinned)],
+    ['NECESITAN ATENCIÓN',agents.filter(a=>!a.pinned&&(a.status==='waiting'||a.status==='blocked'))],
+    ['TRABAJANDO',agents.filter(a=>!a.pinned&&a.status==='working')],
+    ['TERMINADOS (24H)',agents.filter(a=>!a.pinned&&a.status==='resting')],
+    ['INACTIVOS',agents.filter(a=>!a.pinned&&a.status==='inactive')]
+  ];
+  document.getElementById('agBody').innerHTML=groups.filter(g=>g[1].length).map(([t,items])=>`
+    <div class="mono" style="font-size:8px;color:var(--bronze);margin:6px 0 4px">${t} (${items.length})</div>
+    ${items.map(a=>`<div class="sw-wrap">
+      <div class="sw-bg">
+        <button class="sw-btn pin" onclick="actPin('${a.id}')">${a.pinned?'QUITAR':'ANCLAR'}</button>
+        <button class="sw-btn ren" onclick="actRen('${a.id}')">RENOMBRAR</button>
+        <button class="sw-btn stp" onclick="actStop('${a.id}')">PARAR</button>
+      </div>
+      <div class="sw-row" onclick="toggleSw(this)" ondblclick="closeOv('agOv');selectAg('${a.id}')">
+        ${svgE(a.id,C[a.status],22)}
+        <div style="flex:1;min-width:0">
+          <div style="font-family:var(--serif);font-size:16px;font-weight:600">${a.name}</div>
+          <div style="font-size:10px;color:var(--bronze);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${a.model.toUpperCase()} · ${a.energy}/5 · ${a.task}</div>
+        </div>
+        <span class="mono" style="font-size:8px;color:var(--bronze)">⇄</span>
+      </div>
+    </div>`).join('')}
+  `).join('');
+}
+
+function selectAg(id){selectedId=id;const a=agents.find(x=>x.id===id);if(a&&a.unread)a.unread=false;render();}
+function approvePerm(id){const a=agents.find(x=>x.id===id);a.status='working';a.notice=null;a.task='Publicando paquete final en /srv/releases/v2.4';a.messages.push({from:'user',text:'Autorización concedida.',time:'Ahora',ticks:'read'});render();showToast('AUTORIZACIÓN CONCEDIDA');}
+function interruptAg(id){const a=agents.find(x=>x.id===id);a.status='waiting';a.notice={tag:'INTERRUMPIDO',text:'Ejecución pausada en punto seguro.'};render();showToast('INTERRUMPIDO');}
+function toggleSw(el){const w=el.classList.contains('open');document.querySelectorAll('.sw-row.open').forEach(r=>r.classList.remove('open'));if(!w)el.classList.add('open');}
+function actPin(id){const a=agents.find(x=>x.id===id);a.pinned=!a.pinned;render();}
+function actRen(id){const a=agents.find(x=>x.id===id);const n=prompt('Renombrar:',a.name);if(n&&n.trim()){a.name=n.trim();render();}}
+function actStop(id){const a=agents.find(x=>x.id===id);a.status='resting';a.notice=null;a.task='Parado desde Agenda';render();}
+function copyTxt(t){if(navigator.clipboard)navigator.clipboard.writeText(t).catch(()=>{});showToast('COPIADO');}
+function openOv(id){document.getElementById(id).classList.add('open');}
+function closeOv(id){document.getElementById(id).classList.remove('open');}
+
+document.getElementById('chatForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const inp=document.getElementById('chatInput'),txt=inp.value.trim();if(!txt)return;
+  const ag=agents.find(a=>a.id===selectedId);
+  const msg={from:'user',text:txt,time:'Ahora',ticks:'sending',queued:ag.status==='working'};
+  ag.messages.push(msg);inp.value='';
+  if(ag.status==='waiting'){ag.status='working';ag.notice=null;ag.task='Ejecutando su indicación';}
+  render();
+  setTimeout(()=>{msg.ticks='sent';render();},300);
+  setTimeout(()=>{msg.ticks='delivered';render();},700);
+  setTimeout(()=>{msg.ticks='read';render();},1200);
+});
+document.querySelectorAll('#clsP .ch').forEach(b=>b.onclick=()=>{document.querySelectorAll('#clsP .ch').forEach(x=>x.classList.remove('on'));b.classList.add('on');});
+document.querySelectorAll('#engP button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#engP button').forEach(x=>x.classList.remove('on'));b.classList.add('on');});
+document.getElementById('rLaunch').onclick=()=>{
+  const name=document.getElementById('rSub').value.trim()||'Nuevo encargo';
+  const txt=document.getElementById('rTxt').value.trim();
+  const model=document.querySelector('#clsP .on')?.dataset.v||'Core';
+  const energy=Number(document.querySelector('#engP .on')?.dataset.l||4);
+  const id=name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+agents.length;
+  agents.push({id,name,status:'working',pinned:false,model,energy,task:txt,angle:Math.random()*6.2,speed:0.32,messages:[{from:'user',text:txt,time:'Ahora',ticks:'read'}]});
+  closeOv('recOv');selectAg(id);showToast('ENCARGO REGISTRADO');
+};
+let tt;function showToast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2000);}
+
+/* Golden Armillary Dust Fibonacci Sphere on Velvet Obsidian */
+const canvas=document.getElementById('canvas'),ctx=canvas.getContext('2d');
+const N=1000,gA=Math.PI*(3-Math.sqrt(5)),pts=[];
+for(let i=0;i<N;i++){const y=1-(i/(N-1))*2,r=Math.sqrt(Math.max(0,1-y*y)),th=gA*i;pts.push({x:Math.cos(th)*r,y,z:Math.sin(th)*r});}
+let hits=[];
+canvas.addEventListener('click',e=>{
+  const r=canvas.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;
+  for(const h of hits){if(Math.hypot(mx-h.x,my-h.y)<=h.r+9){selectAg(h.id);return;}}
+});
+function proj(a,rx,ry,tilt,cx,cy){const lx=Math.cos(a)*rx,ly=Math.sin(a)*ry,cT=Math.cos(tilt),sT=Math.sin(tilt);return{x:cx+lx*cT-ly*sT,y:cy+lx*sT+ly*cT,z:Math.sin(a)};}
+function sizeC(){const dpr=Math.min(window.devicePixelRatio||1,2);canvas.width=Math.round(canvas.clientWidth*dpr);canvas.height=Math.round(canvas.clientHeight*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);}
+sizeC();
+
+let lt=performance.now();
+function loop(now){
+  const dt=Math.min(0.05,(now-lt)/1000);lt=now;const t=now/1000;
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  ctx.clearRect(0,0,w,h);
+
+  const cx=w*0.5,cy=h*0.49;
+  const sphereR=78*(1+0.025*Math.sin(t*1.1));
+
+  // Warm champagne-gold ambient radiance
+  const aura=ctx.createRadialGradient(cx,cy,sphereR*0.15,cx,cy,158);
+  aura.addColorStop(0,'rgba(216,178,104,0.22)');aura.addColorStop(0.55,'rgba(164,126,64,0.08)');aura.addColorStop(1,'rgba(9,9,11,0)');
+  ctx.fillStyle=aura;ctx.beginPath();ctx.arc(cx,cy,158,0,Math.PI*2);ctx.fill();
+
+  // Delicate brass armillary meridian circle
+  ctx.save();ctx.translate(cx,cy);ctx.rotate(0.45);ctx.beginPath();ctx.ellipse(0,0,104,104,0,0,Math.PI*2);ctx.strokeStyle='rgba(216,178,104,0.14)';ctx.lineWidth=1;ctx.stroke();ctx.restore();
+
+  const aRx=162,aRy=48,rRx=188,rRy=72;
+  ctx.save();ctx.translate(cx,cy);ctx.rotate(0.08);ctx.beginPath();ctx.setLineDash([2.5,6]);ctx.ellipse(0,0,rRx,rRy,0,0,Math.PI*2);ctx.strokeStyle='rgba(126,123,119,0.28)';ctx.stroke();ctx.restore();
+  ctx.save();ctx.translate(cx,cy);ctx.rotate(-0.15);ctx.beginPath();ctx.ellipse(0,0,aRx,aRy,0,0,Math.PI*2);ctx.strokeStyle='rgba(216,178,104,0.28)';ctx.stroke();ctx.restore();
+
+  const orb=[];
+  for(const ag of agents){
+    if(ag.status==='inactive')continue;
+    ag.angle=(ag.angle+ag.speed*dt)%(Math.PI*2);
+    const isR=ag.status==='resting';
+    const p=isR?proj(ag.angle,rRx,rRy,0.08,cx,cy):proj(ag.angle,aRx,aRy,-0.15,cx,cy);
+    orb.push({ag,isR,...p});
+  }
+  hits=[];
+  function drawO(o){
+    const {ag,isR,x,y,z}=o,col=C[ag.status],back=z<0,hi=ag.id===selectedId;
+    const al=isR?(back?0.24:0.6):(back?0.34:0.98);
+    const rad=(isR?9:12.5)*(back?0.82:0.95+z*0.14)*(hi?1.12:1);
+    if(ag.status==='working'){
+      ctx.save();
+      for(let s=1;s<=18;s++){
+        const p1=proj(ag.angle-(s-1)*0.032,aRx,aRy,-0.15,cx,cy),p2=proj(ag.angle-s*0.032,aRx,aRy,-0.15,cx,cy);
+        ctx.beginPath();ctx.moveTo(p1.x,p1.y);ctx.lineTo(p2.x,p2.y);
+        ctx.strokeStyle=col;ctx.globalAlpha=(1-s/18)*0.52*al;ctx.lineWidth=(1-s/18)*2.8;ctx.stroke();
+      }ctx.restore();
+    }
+    if(ag.status==='waiting'||ag.status==='blocked'){
+      for(let r=0;r<2;r++){const ph=(t*0.8+r*0.5)%1;ctx.beginPath();ctx.arc(x,y,rad+ph*23,0,Math.PI*2);ctx.strokeStyle=col;ctx.globalAlpha=(1-ph)*0.68*al;ctx.lineWidth=1.2;ctx.stroke();}
+      ctx.globalAlpha=1;
+    }
+    drawE(ctx,ag.id,x,y,rad,col,al,hi);
+    if(ag.unread){ctx.beginPath();ctx.arc(x+rad*0.85,y-rad*0.85,3,0,Math.PI*2);ctx.fillStyle='#e8bc66';ctx.fill();}
+    ctx.save();ctx.globalAlpha=al;ctx.font=`500 ${isR?9:10}px "Manrope",sans-serif`;ctx.fillStyle=hi?'#f4efe6':'#b8aa8f';ctx.textAlign='center';ctx.fillText(ag.name,x,y+rad+13);ctx.restore();
+    hits.push({id:ag.id,x,y,r:rad+5});
+  }
+  orb.filter(o=>o.z<0).forEach(drawO);
+  const ry=t*0.17,rx=0.25,cY=Math.cos(ry),sY=Math.sin(ry),cX=Math.cos(rx),sX=Math.sin(rx),fov=340;
+  for(let i=0;i<N;i++){
+    const p=pts[i],x1=p.x*cY-p.z*sY,z1=p.x*sY+p.z*cY,y2=p.y*cX-z1*sX,z2=p.y*sX+z1*cX;
+    const persp=fov/(fov-z2*sphereR),d=(z2+1)*0.5;
+    ctx.fillStyle=`rgba(${186+Math.round(d*62)},${152+Math.round(d*64)},${92+Math.round(d*60)},${(0.09+d*0.82).toFixed(2)})`;
+    ctx.beginPath();ctx.arc(cx+x1*sphereR*persp,cy+y2*sphereR*persp,(0.42+d*1.38)*persp,0,Math.PI*2);ctx.fill();
+  }
+  orb.filter(o=>o.z>=0).forEach(drawO);
+  requestAnimationFrame(loop);
+}
+render();
+requestAnimationFrame(loop);
+window.AGENT_CHAT_ADAPTER.applyUsageToDOM();
+</script>
+</body>
+</html>

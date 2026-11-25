@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Agent Hub — 26A · Presencia con Satélites Vivos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #030306;
+    --ink: #f6f6fb;
+    --sub: #969ab0;
+    --working: #3ff0c4;
+    --waiting: #ffb84d;
+    --blocked: #ff4d73;
+    --resting: #8890b0;
+    --blue: #5cb8ff;
+    --line: rgba(255, 255, 255, 0.12);
+    --sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    min-height: 100%; background: #000; color: var(--ink); font-family: var(--sans);
+    display: flex; align-items: center; justify-content: center; padding: 12px 0;
+  }
+  .shell {
+    position: relative; width: 412px; height: 915px; flex-shrink: 0; overflow: hidden;
+    background: var(--bg); border-radius: 42px; border: 1px solid rgba(255,255,255,0.13);
+    box-shadow: 0 44px 130px rgba(0,0,0,0.96);
+    display: flex; flex-direction: column;
+  }
+  @media (max-width: 440px) {
+    html, body { height: 100%; padding: 0; overflow: hidden; }
+    .shell { width: 100vw; height: 100dvh; border-radius: 0; border: none; }
+  }
+  .mono { font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.12em; font-size: 8.8px; }
+
+  /* Full-Screen Living Tactile Plasma + Satellite Droplets Canvas */
+  #orbCanvas {
+    position: absolute; inset: 0; width: 100%; height: 670px; display: block; z-index: 1;
+    cursor: grab; touch-action: none;
+  }
+  #orbCanvas:active { cursor: grabbing; }
+
+  /* Minimal Floating Header */
+  .top-float {
+    position: relative; z-index: 15; padding: 16px 18px 0;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .pill {
+    padding: 7px 12px; border-radius: 999px; background: rgba(255,255,255,0.06);
+    backdrop-filter: blur(24px); border: 1px solid var(--line);
+    color: var(--sub); font-size: 8.5px; cursor: pointer; transition: border-color 0.2s, background 0.2s;
+  }
+  .pill:hover { border-color: rgba(255,255,255,0.28); background: rgba(255,255,255,0.1); }
+  .pill strong { color: var(--ink); }
+  .top-actions { display: flex; gap: 7px; align-items: center; }
+  .plus-pill {
+    width: 35px; height: 35px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.3);
+    background: rgba(255,255,255,0.12); backdrop-filter: blur(20px);
+    color: var(--ink); font-size: 21px; display: grid; place-items: center; cursor: pointer;
+    transition: transform 0.2s, background 0.2s;
+  }
+  .plus-pill:hover { transform: scale(1.08); background: rgba(255,255,255,0.2); }
+
+  /* Open Living Presence Stage */
+  .presence-space {
+    position: relative; z-index: 10; flex: 1; min-height: 0;
+    display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
+    padding: 0 20px 14px; text-align: center; pointer-events: none;
+  }
+  .agent-state-badge {
+    pointer-events: auto; display: inline-flex; align-items: center; gap: 7px;
+    padding: 5px 12px; border-radius: 999px; margin-bottom: 10px;
+    background: rgba(6, 6, 12, 0.62); backdrop-filter: blur(20px);
+    border: 1px solid color-mix(in srgb, var(--accent) 52%, transparent);
+    color: var(--accent); font-size: 8.4px; cursor: pointer;
+  }
+  .state-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+  .spoken-title {
+    font-size: 13px; color: var(--sub); font-weight: 500; margin-bottom: 5px;
+    text-shadow: 0 2px 16px rgba(0,0,0,0.95);
+  }
+  .spoken-prompt {
+    pointer-events: auto; font-size: 22px; font-weight: 600; line-height: 1.24; letter-spacing: -0.02em;
+    color: var(--ink); text-shadow: 0 4px 28px rgba(0,0,0,0.95); max-width: 350px; cursor: pointer;
+  }
+
+  /* Delicate Floating Glass Photo Chips directly on Presence screen */
+  .float-photos {
+    pointer-events: auto; display: flex; justify-content: center; gap: 9px; margin-top: 12px;
+  }
+  .f-photo {
+    width: 108px; height: 56px; border-radius: 14px; overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.22); position: relative; cursor: pointer;
+    box-shadow: 0 10px 24px rgba(0,0,0,0.55); transition: transform 0.2s;
+  }
+  .f-photo:hover { transform: translateY(-2px) scale(1.03); }
+  .f-photo span {
+    position: absolute; bottom: 4px; left: 6px; font-family: var(--mono); font-size: 7px;
+    background: rgba(3,3,6,0.72); padding: 2px 5px; border-radius: 5px; color: var(--ink);
+  }
+
+  .quick-pills {
+    pointer-events: auto; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 13px;
+  }
+  .qp {
+    padding: 9px 15px; border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.08);
+    backdrop-filter: blur(22px); color: var(--ink); font-family: var(--sans);
+    font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s;
+  }
+  .qp:hover { background: rgba(255,255,255,0.18); transform: translateY(-1px); }
+  .qp.mint { background: var(--working); color: #03140e; border-color: var(--working); }
+  .qp.coral { border-color: rgba(255,77,115,0.55); background: rgba(255,77,115,0.16); color: var(--blocked); }
+
+  /* Bottom Controls */
+  .bottom-dock {
+    position: relative; z-index: 16; padding: 10px 14px 16px;
+    background: linear-gradient(180deg, rgba(3,3,6,0) 0%, rgba(3,3,6,0.92) 30%, #030306 100%);
+    display: flex; flex-direction: column; gap: 10px; flex-shrink: 0;
+  }
+  .sat-hint {
+    text-align: center; color: rgba(150,154,176,0.72); font-size: 7.8px;
+  }
+  .composer-row { display: flex; align-items: center; gap: 8px; }
+  .glass-input {
+    flex: 1; height: 46px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.16);
+    background: rgba(255,255,255,0.07); backdrop-filter: blur(24px);
+    color: var(--ink); padding: 0 17px; font-family: var(--sans); font-size: 14px; outline: none;
+    transition: border-color 0.2s;
+  }
+  .glass-input:focus { border-color: rgba(255,255,255,0.44); }
+  .send-orb {
+    width: 46px; height: 46px; border-radius: 50%; border: none;
+    background: var(--ink); color: #030306; font-size: 19px; font-weight: 700;
+    cursor: pointer; display: grid; place-items: center; flex-shrink: 0;
+  }
+  .chat-pull-btn {
+    align-self: center; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 999px; color: var(--ink); font-family: var(--mono); font-size: 8.2px;
+    cursor: pointer; padding: 5px 14px; transition: background 0.2s;
+  }
+  .chat-pull-btn:hover { background: rgba(255,255,255,0.12); }
+
+  /* Full Chat Sheet with Live Mini-Orb Header */
+  .chat-sheet {
+    position: absolute; inset: 44px 0 0 0; z-index: 40;
+    border-radius: 34px 34px 0 0;
+    background: rgba(8, 9, 15, 0.95); backdrop-filter: blur(40px);
+    border-top: 1px solid rgba(255,255,255,0.22);
+    display: flex; flex-direction: column; overflow: hidden;
+    transform: translateY(105%); transition: transform 0.36s cubic-bezier(0.22,1,0.36,1);
+    box-shadow: 0 -24px 70px rgba(0,0,0,0.75);
+  }
+  .chat-sheet.open { transform: translateY(0); }
+  .cs-head {
+    padding: 13px 16px 11px; border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .mini-orb-live {
+    width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;
+    background: radial-gradient(circle at 30% 28%, #ffffff, var(--accent) 48%, #070812 100%);
+    box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 65%, transparent);
+    animation: miniBreathe 2.6s ease-in-out infinite;
+  }
+  @keyframes miniBreathe { 0%,100% { transform: scale(0.95); } 50% { transform: scale(1.07); } }
+  .cs-feed { flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+  .msg { max-width: 88%; padding: 10px 14px; border-radius: 20px; font-size: 13.8px; line-height: 1.44; }
+  .msg.agent { align-self: flex-start; background: rgba(255,255,255,0.08); border-bottom-left-radius: 5px; }
+  .msg.user { align-self: flex-end; background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.22); border-bottom-right-radius: 5px; }
+  .msg.queued { border: 1.5px dashed var(--waiting); background: rgba(255,184,77,0.12); }
+  .mfoot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 5px; font-family: var(--mono); font-size: 7.8px; color: var(--sub); }
+  .cp { background: none; border: none; color: inherit; font: inherit; cursor: pointer; }
+  .ticks.read { color: var(--blue); }
+  .album { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .aphoto { height: 78px; border-radius: 14px; overflow: hidden; border: 1px solid rgba(255,255,255,0.18); position: relative; cursor: pointer; }
+  .aphoto span { position: absolute; bottom: 5px; left: 7px; font-family: var(--mono); font-size: 7.5px; background: rgba(0,0,0,0.68); padding: 2px 5px; border-radius: 4px; }
+  .cs-form { padding: 10px 14px 16px; border-top: 1px solid var(--line); display: flex; gap: 8px; }
+  .energy-bars { display: inline-flex; gap: 2.5px; }
+  .energy-bars i { width: 5px; height: 6px; border-radius: 1.5px; background: rgba(255,255,255,0.18); display: block; }
+
+  /* Full-Screen Lightbox Photo Viewer */
+  .lightbox {
+    position: absolute; inset: 0; z-index: 70; background: rgba(2,2,5,0.92); backdrop-filter: blur(20px);
+    display: none; flex-direction: column; align-items: center; justify-content: center; padding: 20px; gap: 16px;
+  }
+  .lightbox.open { display: flex; }
+  .lb-frame { width: 100%; height: 240px; border-radius: 22px; overflow: hidden; border: 1px solid rgba(255,255,255,0.22); }
+
+  /* Modals */
+  .overlay { position: absolute; inset: 0; z-index: 55; background: rgba(3,3,6,0.84); backdrop-filter: blur(18px); display: none; flex-direction: column; justify-content: flex-end; padding: 12px; }
+  .overlay.open { display: flex; }
+  .modal { background: #0f111a; border: 1px solid rgba(255,255,255,0.18); border-radius: 28px; padding: 18px; max-height: 86%; overflow-y: auto; display: flex; flex-direction: column; gap: 11px; }
+  .flbl { display: block; color: var(--sub); font-size: 8.5px; margin-bottom: 4px; }
+  .fin, .fta { width: 100%; border-radius: 14px; border: 1px solid var(--line); background: #06070c; color: var(--ink); padding: 10px 12px; font-family: var(--sans); font-size: 13.5px; outline: none; }
+  .fta { min-height: 62px; resize: none; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ch { padding: 6px 11px; border-radius: 999px; border: 1px solid var(--line); background: #06070c; color: var(--sub); font-family: var(--mono); font-size: 8.5px; cursor: pointer; }
+  .ch.on { background: var(--ink); color: #030306; border-color: var(--ink); font-weight: 700; }
+  .e5 { display: grid; grid-template-columns: repeat(5,1fr); gap: 5px; }
+  .e5 button { padding: 8px 2px; border-radius: 12px; border: 1px solid var(--line); background: #06070c; color: var(--sub); font-family: var(--mono); font-size: 8.5px; cursor: pointer; }
+  .e5 button.on { background: var(--waiting); color: #030306; border-color: var(--waiting); font-weight: 700; }
+  .sw-wrap { position: relative; overflow: hidden; border-radius: 16px; margin-bottom: 6px; border: 1px solid var(--line); }
+  .sw-bg { position: absolute; inset: 0 0 0 auto; display: flex; z-index: 1; }
+  .sw-btn { border: none; padding: 0 11px; font-family: var(--mono); font-size: 8px; color: #030306; font-weight: 700; cursor: pointer; }
+  .sw-btn.pin { background: #a8b2ff; }
+  .sw-btn.ren { background: var(--waiting); }
+  .sw-btn.stp { background: var(--blocked); color: #fff; }
+  .sw-row { position: relative; z-index: 2; display: flex; align-items: center; gap: 9px; padding: 10px 11px; background: #141622; transition: transform 0.2s ease; cursor: pointer; }
+  .sw-row.open { transform: translateX(-182px); }
+  .uso-box { padding: 12px; border-radius: 16px; background: #07080e; border: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+  .u-bar { height: 5px; border-radius: 99px; background: rgba(255,255,255,0.1); overflow: hidden; }
+  .u-bar i { display: block; height: 100%; background: var(--working); border-radius: 99px; }
+  .u-bar.w i { background: var(--waiting); }
+  .toast { position: absolute; top: 60px; left: 50%; transform: translateX(-50%); z-index: 80; padding: 7px 14px; border-radius: 999px; background: var(--ink); color: #030306; font-family: var(--mono); font-weight: 700; font-size: 8.5px; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="toast mono" id="toast"></div>
+
+  <!-- Tactile Liquid Plasma Orb + Living Satellite Droplets -->
+  <canvas id="orbCanvas"></canvas>
+
+  <header class="top-float">
+    <button class="mono pill" onclick="openOv('usoOv')">5H <strong>38%</strong> · 7D <strong>61%</strong></button>
+    <div class="top-actions">
+      <button class="mono pill" style="color:var(--ink)" onclick="openOv('agOv')">AGENDA · 7</button>
+      <button class="plus-pill" onclick="openOv('recOv')" aria-label="Nuevo encargo">+</button>
+    </div>
+  </header>
+
+  <section class="presence-space" id="presenceStage"></section>
+
+  <footer class="bottom-dock">
+    <div class="mono sat-hint">ARRASTRA EL ORBE · TOCA UNA GOTA SATÉLITE PARA CAMBIAR DE AGENTE</div>
+    <form class="composer-row" id="mainForm">
+      <input class="glass-input" id="mainInput" placeholder="Hablar con el agente…" autocomplete="off">
+      <button class="send-orb" type="submit" aria-label="Enviar">↑</button>
+    </form>
+    <button class="chat-pull-btn" onclick="openSheet()">▲ CONVERSACIÓN COMPLETA</button>
+  </footer>
+
+  <!-- Full Chat Sheet with Live Mini-Orb -->
+  <section class="chat-sheet" id="chatSheet">
+    <div class="cs-head" id="csHead"></div>
+    <div class="cs-feed" id="csFeed"></div>
+    <form class="cs-form" id="sheetForm">
+      <input class="glass-input" id="sheetInput" style="height:42px" placeholder="Escribir…" autocomplete="off">
+      <button class="send-orb" style="width:42px;height:42px" type="submit">↑</button>
+    </form>
+  </section>
+
+  <!-- Photo Lightbox -->
+  <div class="lightbox" id="lightbox" onclick="closeLightbox()">
+    <div class="mono" style="color:var(--sub)" id="lbTitle">FOTO</div>
+    <div class="lb-frame" id="lbFrame"></div>
+    <button class="pill" style="color:var(--ink)">CERRAR VISTA ✕</button>
+  </div>
+
+  <!-- Uso Breakdown Modal -->
+  <div class="overlay" id="usoOv">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><div class="mono" style="color:var(--working)">CONSUMO DEL SERVIDOR</div><div style="font-size:18px;font-weight:700">Ventanas de uso</div></div>
+        <button class="ch" onclick="closeOv('usoOv')">✕</button>
+      </div>
+      <div class="uso-box">
+        <div style="display:flex;justify-content:space-between"><span class="mono">VENTANA 5 HORAS</span><strong class="mono" style="color:var(--working)">38%</strong></div>
+        <div class="u-bar"><i style="width:38%"></i></div>
+        <div class="mono" style="font-size:7.8px;color:var(--sub)">REINICIO · HOY 19:20</div>
+      </div>
+      <div class="uso-box">
+        <div style="display:flex;justify-content:space-between"><span class="mono">VENTANA SEMANAL</span><strong class="mono" style="color:var(--waiting)">61%</strong></div>
+        <div class="u-bar w"><i style="width:61%"></i></div>
+        <div class="mono" style="font-size:7.8px;color:var(--sub)">REINICIO · LUNES 09:00</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reception Modal -->
+  <div class="overlay" id="recOv">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><div class="mono" style="color:var(--working)">RECEPCIÓN · NUEVO SATÉLITE</div><div style="font-size:18px;font-weight:700">Nuevo encargo</div></div>
+        <button class="ch" onclick="closeOv('recOv')">✕</button>
+      </div>
+      <div><label class="mono flbl">ASUNTO</label><input class="fin" id="rSub" value="Auditar endpoints públicos"></div>
+      <div><label class="mono flbl">TEXTO</label><textarea class="fta" id="rTxt">Revisar cabeceras de seguridad, rate-limits y tiempos de respuesta p95.</textarea></div>
+      <div><label class="mono flbl">FOTOS Y EQUIPO</label>
+        <div class="chips">
+          <button type="button" class="ch on" onclick="this.classList.toggle('on')">📷 red-p95.png</button>
+          <button type="button" class="ch on" onclick="this.classList.toggle('on')">API</button>
+          <button type="button" class="ch on" onclick="this.classList.toggle('on')">GIT</button>
+          <button type="button" class="ch" onclick="this.classList.toggle('on')">DEPLOY</button>
+        </div>
+      </div>
+      <div><label class="mono flbl">CLASE</label>
+        <div class="chips" id="clsP">
+          <button type="button" class="ch" data-v="Apex">APEX</button>
+          <button type="button" class="ch on" data-v="Core">CORE</button>
+          <button type="button" class="ch" data-v="Pulse">PULSE</button>
+          <button type="button" class="ch" data-v="Spark">SPARK</button>
+        </div>
+      </div>
+      <div><label class="mono flbl">ENERGÍA (5 NIVELES)</label>
+        <div class="e5" id="engP">
+          <button type="button" data-l="1">1</button>
+          <button type="button" data-l="2">2</button>
+          <button type="button" data-l="3">3</button>
+          <button type="button" class="on" data-l="4">4</button>
+          <button type="button" data-l="5">5</button>
+        </div>
+      </div>
+      <button class="qp mint" style="width:100%;padding:12px" id="rLaunch">Despertar conciencia</button>
+    </div>
+  </div>
+
+  <!-- Agenda Modal -->
+  <div class="overlay" id="agOv">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><div class="mono" style="color:var(--sub)">TOCA PARA DESLIZAR · DOBLE TOQUE ENFOCA</div><div style="font-size:18px;font-weight:700">Agenda · 7</div></div>
+        <button class="ch" onclick="closeOv('agOv')">✕</button>
+      </div>
+      <div id="agBody"></div>
+    </div>
+  </div>
+</div>
+
+<script src="./mock-data.js"></script>
+<script>
+const C={working:'#3ff0c4',waiting:'#ffb84d',blocked:'#ff4d73',resting:'#8890b0',inactive:'#555b75'};
+const L={working:'TRABAJANDO',waiting:'TE ESPERA',blocked:'BLOQUEADO',resting:'DESCANSO',inactive:'INACTIVO'};
+const ORB_PAL={
+  waiting: ['#ffd270','#ff8426','#fff2cc','#8f330d'],
+  blocked: ['#ff4d73','#ff1f52','#ffbfd0','#630d26'],
+  working: ['#3ff0c4','#19a6ff','#cbfff2','#0d4a5e'],
+  resting: ['#8c96c2','#576094','#d6ddff','#1a1f3a'],
+  inactive:['#555b75','#383d52','#9ea5c2','#161824']
+};
+
+const agents = window.AGENT_CHAT_ADAPTER.buildAgents();
+
+let selectedId=window.AGENT_CHAT_ADAPTER.firstAgentId();
+let energyPulse=0;
+let dragX=0,dragY=0,dragPull=0,isDragging=false;
+
+function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return Math.abs(h);}
+function spec(id){const h=hash(id);return{sides:3+(h%4),rings:1+((h>>3)%3),dots:2+((h>>6)%5),rot:((h>>10)%60)*Math.PI/180};}
+function svgE(id,col,sz=22){
+  const s=spec(id);let rg='',dt='';const pts=[];
+  for(let r=0;r<s.rings;r++)rg+=`<circle cx="20" cy="20" r="${(16-r*3.2).toFixed(1)}" fill="none" stroke="${col}" stroke-opacity="${(0.35+r*0.22).toFixed(2)}" stroke-width="1.1"/>`;
+  for(let i=0;i<s.sides;i++){const a=s.rot+i*Math.PI*2/s.sides-Math.PI/2;pts.push(`${(20+Math.cos(a)*9.2).toFixed(1)},${(20+Math.sin(a)*9.2).toFixed(1)}`);}
+  for(let i=0;i<s.dots;i++){const a=s.rot+i*Math.PI*2/s.dots;dt+=`<circle cx="${(20+Math.cos(a)*16).toFixed(1)}" cy="${(20+Math.sin(a)*16).toFixed(1)}" r="1.45" fill="${col}"/>`;}
+  return `<svg width="${sz}" height="${sz}" viewBox="0 0 40 40">${rg}<polygon points="${pts.join(' ')}" fill="${col}" fill-opacity="0.2" stroke="${col}" stroke-width="1.35"/>${dt}</svg>`;
+}
+function bars(n,col){let o='<span class="energy-bars">';for(let i=1;i<=5;i++)o+=`<i style="${i<=n?'background:'+col:''}"></i>`;return o+'</span>';}
+function photoSVG(i){const c=i%2?'#3ff0c4':'#ffb84d';return `<svg viewBox="0 0 180 100" width="100%" height="100%"><defs><linearGradient id="p26a${i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#191c30"/><stop offset="100%" stop-color="#080910"/></linearGradient></defs><rect width="180" height="100" fill="url(#p26a${i})"/><path d="M0 74 Q46 22 92 52 T180 20" fill="none" stroke="${c}" stroke-width="2.4"/><circle cx="${54+i*66}" cy="44" r="9" fill="${c}" fill-opacity="0.28" stroke="${c}" stroke-width="1.5"/><path d="M18 86 L54 44 L86 86 M102 86 L132 34 L164 86" fill="none" stroke="rgba(255,255,255,0.18)"/></svg>`;}
+
+function openLightbox(label,idx){
+  document.getElementById('lbTitle').textContent='ÁLBUM · '+label;
+  document.getElementById('lbFrame').innerHTML=photoSVG(idx);
+  document.getElementById('lightbox').classList.add('open');
+}
+function closeLightbox(){document.getElementById('lightbox').classList.remove('open');}
+
+function render(){
+  const ag=agents.find(a=>a.id===selectedId)||agents[0];
+  const col=C[ag.status];
+  const albMsg=ag.messages.find(m=>m.album);
+
+  document.getElementById('presenceStage').innerHTML=`
+    <div class="mono agent-state-badge" style="--accent:${col}" onclick="openSheet()">
+      <span class="state-dot"></span>
+      <span>${L[ag.status]} · ${ag.model} · ${ag.energy}/5</span>
+    </div>
+    <div class="spoken-title">${ag.name}</div>
+    <div class="spoken-prompt" onclick="openSheet()">${ag.notice?ag.notice.text:ag.task}</div>
+    ${albMsg?`<div class="float-photos">${albMsg.album.map((l,i)=>`<div class="f-photo" onclick="openLightbox('${l}',${i})">${photoSVG(i)}<span>${l}</span></div>`).join('')}</div>`:''}
+    <div class="quick-pills">
+      ${ag.notice?.perm?`<button class="qp mint" onclick="approvePerm('${ag.id}')">Conceder permiso ✓</button>`:''}
+      ${ag.notice?.replies?ag.notice.replies.map(r=>`<button class="qp" onclick="sendText('${r.replace(/'/g,"\\'")}')">${r}</button>`).join(''):''}
+      ${ag.status==='working'?`<button class="qp coral" onclick="interruptAg('${ag.id}')">Interrumpir</button>`:''}
+    </div>`;
+
+  document.getElementById('mainInput').placeholder=ag.status==='working'?`Encolar para ${ag.name}…`:`Hablar con ${ag.name}…`;
+  renderSheet();
+  renderAgenda();
+}
+
+function renderSheet(){
+  const ag=agents.find(a=>a.id===selectedId)||agents[0];
+  const col=C[ag.status];
+  document.getElementById('csHead').innerHTML=`
+    <div style="display:flex;align-items:center;gap:10px;min-width:0">
+      <div class="mini-orb-live" style="--accent:${col}"></div>
+      <div style="min-width:0">
+        <div style="font-size:15.5px;font-weight:700">${ag.name}</div>
+        <div style="display:flex;align-items:center;gap:6px">
+          <span class="mono" style="font-size:8px;color:${col}">${L[ag.status]} · ${ag.model}</span>
+          ${bars(ag.energy,col)}
+        </div>
+      </div>
+    </div>
+    <div style="display:flex;gap:6px">
+      ${ag.status==='working'?`<button class="pill" style="color:var(--blocked);border-color:rgba(255,77,115,0.45)" onclick="interruptAg('${ag.id}')">PARAR</button>`:''}
+      <button class="pill" style="color:var(--ink)" onclick="closeSheet()">ORBE ✕</button>
+    </div>`;
+
+  const feed=document.getElementById('csFeed');
+  feed.innerHTML=ag.messages.map(m=>{
+    const tk=m.ticks==='sending'?'◔':m.ticks==='sent'?'✓':m.ticks==='delivered'?'✓✓':m.ticks==='read'?'✓✓':'';
+    const alb=m.album?`<div class="album">${m.album.map((l,i)=>`<div class="aphoto" onclick="openLightbox('${l}',${i})">${photoSVG(i)}<span>${l}</span></div>`).join('')}</div>`:'';
+    return `<div class="msg ${m.from} ${m.queued?'queued':''}">
+      ${m.queued?'<div class="mono" style="font-size:7.5px;color:var(--waiting);margin-bottom:3px">EN COLA MIENTRAS TRABAJA</div>':''}
+      <div>${m.text}</div>${alb}
+      <div class="mfoot">
+        <button class="cp" onclick="copyTxt('${m.text.replace(/'/g,"\\'")}')">COPIAR</button>
+        <span>${m.time}</span>
+        ${tk?`<span class="ticks ${m.ticks==='read'?'read':''}">${tk}</span>`:''}
+      </div>
+    </div>`;
+  }).join('');
+  feed.scrollTop=feed.scrollHeight;
+  document.getElementById('sheetInput').placeholder=ag.status==='working'?`Encolar para ${ag.name}…`:`Responder a ${ag.name}…`;
+}
+
+function renderAgenda(){
+  const groups=[
+    ['ANCLADOS',agents.filter(a=>a.pinned)],
+    ['NECESITAN ATENCIÓN',agents.filter(a=>!a.pinned&&(a.status==='waiting'||a.status==='blocked'))],
+    ['TRABAJANDO',agents.filter(a=>!a.pinned&&a.status==='working')],
+    ['TERMINADOS (24H)',agents.filter(a=>!a.pinned&&a.status==='resting')],
+    ['INACTIVOS',agents.filter(a=>!a.pinned&&a.status==='inactive')]
+  ];
+  document.getElementById('agBody').innerHTML=groups.filter(g=>g[1].length).map(([t,items])=>`
+    <div class="mono" style="font-size:8px;color:var(--sub);margin:6px 0 4px">${t} (${items.length})</div>
+    ${items.map(a=>`<div class="sw-wrap">
+      <div class="sw-bg">
+        <button class="sw-btn pin" onclick="actPin('${a.id}')">${a.pinned?'QUITAR':'ANCLAR'}</button>
+        <button class="sw-btn ren" onclick="actRen('${a.id}')">RENOMBRAR</button>
+        <button class="sw-btn stp" onclick="actStop('${a.id}')">PARAR</button>
+      </div>
+      <div class="sw-row" onclick="toggleSw(this)" ondblclick="closeOv('agOv');selectAg('${a.id}')">
+        ${svgE(a.id,C[a.status],24)}
+        <div style="flex:1;min-width:0">
+          <div style="font-size:13.5px;font-weight:600">${a.name}</div>
+          <div style="font-size:10.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${a.model.toUpperCase()} · ${a.energy}/5 · ${a.task}</div>
+        </div>
+        <span class="mono" style="font-size:8px;color:var(--sub)">⇄</span>
+      </div>
+    </div>`).join('')}
+  `).join('');
+}
+
+function selectAg(id){selectedId=id;energyPulse=1.6;const a=agents.find(x=>x.id===id);if(a&&a.unread)a.unread=false;render();}
+function openSheet(){document.getElementById('chatSheet').classList.add('open');}
+function closeSheet(){document.getElementById('chatSheet').classList.remove('open');}
+function sendText(txt){
+  const ag=agents.find(a=>a.id===selectedId);
+  const msg={from:'user',text:txt,time:'Ahora',ticks:'sending',queued:ag.status==='working'};
+  ag.messages.push(msg);energyPulse=1.7;
+  if(ag.status==='waiting'){ag.status='working';ag.notice=null;ag.task='Ejecutando tu indicación: '+txt;}
+  render();showToast('ENVIADO AL ORBE');
+  setTimeout(()=>{msg.ticks='sent';renderSheet();},300);
+  setTimeout(()=>{msg.ticks='delivered';renderSheet();},700);
+  setTimeout(()=>{msg.ticks='read';renderSheet();},1200);
+}
+function approvePerm(id){const a=agents.find(x=>x.id===id);a.status='working';a.notice=null;a.task='Publicando paquete final en /srv/releases/v2.4 con permiso concedido.';a.messages.push({from:'user',text:'Permiso concedido.',time:'Ahora',ticks:'read'});energyPulse=1.9;render();showToast('PERMISO CONCEDIDO ✓');}
+function interruptAg(id){const a=agents.find(x=>x.id===id);a.status='waiting';a.notice={tag:'INTERRUMPIDO',text:'Ejecución detenida en punto seguro. ¿Cómo seguimos?',replies:['Reanudar','Cambiar enfoque']};energyPulse=1.3;render();showToast('INTERRUMPIDO');}
+function toggleSw(el){const w=el.classList.contains('open');document.querySelectorAll('.sw-row.open').forEach(r=>r.classList.remove('open'));if(!w)el.classList.add('open');}
+function actPin(id){const a=agents.find(x=>x.id===id);a.pinned=!a.pinned;render();}
+function actRen(id){const a=agents.find(x=>x.id===id);const n=prompt('Renombrar:',a.name);if(n&&n.trim()){a.name=n.trim();render();}}
+function actStop(id){const a=agents.find(x=>x.id===id);a.status='resting';a.notice=null;a.task='Parado desde Agenda';render();}
+function copyTxt(t){if(navigator.clipboard)navigator.clipboard.writeText(t).catch(()=>{});showToast('COPIADO');}
+function openOv(id){document.getElementById(id).classList.add('open');}
+function closeOv(id){document.getElementById(id).classList.remove('open');}
+
+document.getElementById('mainForm').addEventListener('submit',e=>{e.preventDefault();const i=document.getElementById('mainInput'),v=i.value.trim();if(!v)return;i.value='';sendText(v);});
+document.getElementById('sheetForm').addEventListener('submit',e=>{e.preventDefault();const i=document.getElementById('sheetInput'),v=i.value.trim();if(!v)return;i.value='';sendText(v);});
+document.getElementById('mainInput').addEventListener('input',()=>{energyPulse=Math.min(1.4,energyPulse+0.36);});
+document.querySelectorAll('#clsP .ch').forEach(b=>b.onclick=()=>{document.querySelectorAll('#clsP .ch').forEach(x=>x.classList.remove('on'));b.classList.add('on');});
+document.querySelectorAll('#engP button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#engP button').forEach(x=>x.classList.remove('on'));b.classList.add('on');});
+document.getElementById('rLaunch').onclick=()=>{
+  const name=document.getElementById('rSub').value.trim()||'Nuevo encargo';
+  const txt=document.getElementById('rTxt').value.trim();
+  const model=document.querySelector('#clsP .on')?.dataset.v||'Core';
+  const energy=Number(document.querySelector('#engP .on')?.dataset.l||4);
+  const id=name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+agents.length;
+  agents.push({id,name,status:'working',pinned:false,model,energy,ang:Math.random()*6.2,task:txt,messages:[{from:'user',text:txt,time:'Ahora',ticks:'read'}]});
+  closeOv('recOv');selectAg(id);showToast('NUEVA CONCIENCIA ACTIVA');
+};
+let tt;function showToast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2000);}
+
+/* Tactile Liquid Plasma Orb + Living Orbiting Satellite Droplets */
+const canvas=document.getElementById('orbCanvas'),ctx=canvas.getContext('2d');
+function sizeC(){const dpr=Math.min(window.devicePixelRatio||1,2);canvas.width=Math.round(canvas.clientWidth*dpr);canvas.height=Math.round(canvas.clientHeight*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);}
+sizeC();
+
+let satHits=[];
+canvas.addEventListener('pointerdown',e=>{
+  const r=canvas.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;
+  for(const s of satHits){
+    if(Math.hypot(mx-s.x,my-s.y)<=s.r+12){
+      selectAg(s.id);
+      showToast(`${s.name.toUpperCase()} EN FOCO`);
+      return;
+    }
+  }
+  isDragging=true;
+  dragX=(mx-r.width*0.5)/120;dragY=(my-248)/120;dragPull=1.2;energyPulse=Math.max(energyPulse,0.9);
+});
+canvas.addEventListener('pointermove',e=>{
+  if(!isDragging)return;
+  const r=canvas.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;
+  dragX=Math.max(-1.4,Math.min(1.4,(mx-r.width*0.5)/120));
+  dragY=Math.max(-1.4,Math.min(1.4,(my-248)/120));
+  dragPull=1.35;
+});
+window.addEventListener('pointerup',()=>{isDragging=false;});
+
+function hexToRgb(h){const n=parseInt(h.slice(1),16);return[(n>>16)&255,(n>>8)&255,n&255];}
+let curCols=ORB_PAL.waiting.map(hexToRgb);
+
+let lt=performance.now();
+function loop(now){
+  const dt=Math.min(0.05,(now-lt)/1000);lt=now;const t=now/1000;
+  if(energyPulse>0)energyPulse=Math.max(0,energyPulse-dt*1.65);
+  if(!isDragging){dragPull*=Math.pow(0.05,dt);dragX*=Math.pow(0.08,dt);dragY*=Math.pow(0.08,dt);}
+
+  const ag=agents.find(a=>a.id===selectedId)||agents[0];
+  const target=(ORB_PAL[ag.status]||ORB_PAL.working).map(hexToRgb);
+  for(let i=0;i<4;i++)for(let j=0;j<3;j++)curCols[i][j]+=(target[i][j]-curCols[i][j])*Math.min(1,dt*4.2);
+
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  ctx.clearRect(0,0,w,h);
+  const cx=w*0.5+dragX*16,cy=248+dragY*14;
+  const breath=1+0.042*Math.sin(t*1.3)+energyPulse*0.065;
+  const R=106*breath;
+  const rgba=(i,a)=>`rgba(${curCols[i][0]|0},${curCols[i][1]|0},${curCols[i][2]|0},${a})`;
+
+  // Deep ambient halo
+  const halo=ctx.createRadialGradient(cx,cy,R*0.45,cx,cy,R*2.15);
+  halo.addColorStop(0,rgba(0,0.36));halo.addColorStop(0.5,rgba(1,0.13));halo.addColorStop(1,'rgba(3,3,6,0)');
+  ctx.fillStyle=halo;ctx.beginPath();ctx.arc(cx,cy,R*2.15,0,Math.PI*2);ctx.fill();
+
+  // Subtle satellite orbital ring around main orb
+  ctx.save();ctx.beginPath();ctx.arc(w*0.5,248,158,0,Math.PI*2);
+  ctx.strokeStyle='rgba(255,255,255,0.06)';ctx.lineWidth=1;ctx.stroke();ctx.restore();
+
+  // Tactile Morphing Liquid Plasma Orb
+  ctx.save();
+  ctx.beginPath();
+  const steps=96;
+  const pullAng=Math.atan2(dragY,dragX);
+  for(let i=0;i<=steps;i++){
+    const a=(i/steps)*Math.PI*2;
+    const pullDef=Math.max(0,Math.cos(a-pullAng))*dragPull*16;
+    const wobble=
+      Math.sin(a*3+t*1.65)*(4.2+energyPulse*6.5)+
+      Math.cos(a*5-t*2.15)*(2.4+energyPulse*4)+
+      Math.sin(a*2-t*0.95)*2.8+pullDef;
+    const rr=R+wobble;
+    const x=cx+Math.cos(a)*rr,y=cy+Math.sin(a)*rr;
+    i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+  }
+  ctx.closePath();
+  ctx.clip();
+
+  const base=ctx.createRadialGradient(cx-R*0.26,cy-R*0.28,8,cx,cy,R*1.16);
+  base.addColorStop(0,rgba(2,0.95));base.addColorStop(0.55,rgba(0,0.88));base.addColorStop(1,rgba(3,0.98));
+  ctx.fillStyle=base;ctx.fillRect(cx-R*1.5,cy-R*1.5,R*3,R*3);
+
+  ctx.globalCompositeOperation='lighter';
+  for(let k=0;k<6;k++){
+    const ang=t*(0.58+k*0.14)*(k%2?1:-1)+k*1.1+dragPull*0.5;
+    const dist=R*(0.24+0.26*Math.sin(t*0.8+k));
+    const bx=cx+Math.cos(ang)*dist,by=cy+Math.sin(ang*1.2)*dist;
+    const br=R*(0.52+0.18*Math.cos(t+k));
+    const g=ctx.createRadialGradient(bx,by,2,bx,by,br);
+    g.addColorStop(0,rgba(k%2?2:0,0.54));g.addColorStop(0.5,rgba(1,0.28));g.addColorStop(1,'transparent');
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(bx,by,br,0,Math.PI*2);ctx.fill();
+  }
+  for(let r=0;r<4;r++){
+    ctx.beginPath();
+    for(let s=0;s<=60;s++){
+      const a=(s/60)*Math.PI*2;
+      const rx=R*(0.46+0.3*Math.sin(a*2+t*1.15+r));
+      const ry=R*(0.28+0.24*Math.cos(a*3-t*0.95+r*1.4));
+      const px=cx+Math.cos(a+t*0.42*(r%2?1:-1))*rx,py=cy+Math.sin(a+t*0.5)*ry;
+      s===0?ctx.moveTo(px,py):ctx.lineTo(px,py);
+    }
+    ctx.strokeStyle=rgba(2,0.22);ctx.lineWidth=13-r*2;ctx.stroke();
+  }
+  const specG=ctx.createRadialGradient(cx-R*0.36,cy-R*0.38,2,cx-R*0.3,cy-R*0.3,R*0.58);
+  specG.addColorStop(0,'rgba(255,255,255,0.68)');specG.addColorStop(0.4,'rgba(255,255,255,0.16)');specG.addColorStop(1,'transparent');
+  ctx.fillStyle=specG;ctx.beginPath();ctx.arc(cx-R*0.3,cy-R*0.3,R*0.58,0,Math.PI*2);ctx.fill();
+  ctx.restore();
+
+  if(ag.status==='waiting'||ag.status==='blocked'){
+    for(let wv=0;wv<2;wv++){
+      const ph=(t*0.65+wv*0.5)%1;
+      ctx.beginPath();ctx.arc(cx,cy,R+ph*48,0,Math.PI*2);
+      ctx.strokeStyle=rgba(0,(1-ph)*0.4);ctx.lineWidth=1.5;ctx.stroke();
+    }
+  }
+
+  // Living Orbiting Liquid Satellite Droplets for ALL OTHER Agents!
+  satHits=[];
+  const others=agents.filter(a=>a.id!==selectedId&&a.status!=='inactive');
+  others.forEach((o,idx)=>{
+    const isUrg=o.status==='waiting'||o.status==='blocked';
+    const isRest=o.status==='resting';
+    o.ang=(o.ang+(isRest?0.05:0.12)*dt)%(Math.PI*2);
+    const orbitR=isRest?172:156;
+    // Keep satellites cleanly in upper/side crescent so they never collide with bottom text
+    const sx=w*0.5+Math.cos(o.ang)*orbitR;
+    const sy=248+Math.sin(o.ang)*(orbitR*0.76);
+    const sr=isUrg?18:(isRest?10:13);
+    const sc=C[o.status];
+
+    if(isUrg){
+      const ph=(t*0.95+idx*0.3)%1;
+      ctx.beginPath();ctx.arc(sx,sy,sr+ph*18,0,Math.PI*2);
+      ctx.strokeStyle=sc;ctx.globalAlpha=(1-ph)*0.72;ctx.lineWidth=1.5;ctx.stroke();ctx.globalAlpha=1;
+    }
+
+    // Mini liquid orb droplet
+    const dg=ctx.createRadialGradient(sx-sr*0.3,sy-sr*0.3,1,sx,sy,sr*1.1);
+    dg.addColorStop(0,'#ffffff');dg.addColorStop(0.4,sc);dg.addColorStop(1,'#090a14');
+    ctx.save();
+    ctx.globalAlpha=isRest?0.62:0.96;
+    ctx.shadowColor=sc;ctx.shadowBlur=isUrg?18:10;
+    ctx.fillStyle=dg;ctx.beginPath();ctx.arc(sx,sy,sr*(1+0.06*Math.sin(t*2+idx)),0,Math.PI*2);ctx.fill();
+    ctx.restore();
+
+    if(o.unread){
+      ctx.beginPath();ctx.arc(sx+sr*0.75,sy-sr*0.75,3.5,0,Math.PI*2);ctx.fillStyle='#ffb84d';ctx.fill();
+    }
+
+    ctx.save();
+    ctx.font=`${isUrg?'700':'500'} ${isUrg?10.5:9.2}px "Plus Jakarta Sans",sans-serif`;
+    ctx.fillStyle=isUrg?'#ffffff':'rgba(210,214,232,0.8)';
+    ctx.textAlign='center';
+    ctx.fillText(o.name.split(' ')[0],sx,sy+sr+13);
+    ctx.restore();
+    satHits.push({id:o.id,name:o.name,x:sx,y:sy,r:sr});
+  });
+
+  requestAnimationFrame(loop);
+}
+render();
+requestAnimationFrame(loop);
+window.AGENT_CHAT_ADAPTER.applyUsageToDOM();
+</script>
+</body>
+</html>

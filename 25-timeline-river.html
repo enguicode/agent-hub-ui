@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Agent Hub — 25 · Río de Actividad (Timeline Vivo)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --petrol-0: #061116;
+    --petrol-1: #0c1f27;
+    --petrol-2: #122c37;
+    --ink: #ecf6f8;
+    --sub: #7da1ad;
+    --line: rgba(140, 200, 215, 0.14);
+    --working: #3be8b0;
+    --waiting: #ffd166;
+    --blocked: #ff6f61;
+    --resting: #6f8e99;
+    --blue: #62c4ff;
+    --sans: 'Outfit', system-ui, sans-serif;
+    --mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    min-height: 100%; background: #03090c; color: var(--ink); font-family: var(--sans);
+    display: flex; align-items: center; justify-content: center; padding: 12px 0;
+  }
+  .shell {
+    position: relative; width: 412px; height: 915px; flex-shrink: 0; overflow: hidden;
+    background: linear-gradient(180deg, #0d232c 0%, #08171d 36%, #061116 100%);
+    border-radius: 36px; border: 1px solid rgba(140, 200, 215, 0.2);
+    box-shadow: 0 40px 110px rgba(0, 0, 0, 0.9);
+    display: flex; flex-direction: column;
+  }
+  @media (max-width: 440px) {
+    html, body { height: 100%; padding: 0; overflow: hidden; }
+    .shell { width: 100vw; height: 100dvh; border-radius: 0; border: none; }
+  }
+  .mono { font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.1em; font-size: 8.8px; }
+
+  /* Sticky Top Header + Usage + New Task */
+  .river-head {
+    padding: 16px 16px 10px; display: flex; align-items: center; justify-content: space-between;
+    background: rgba(8, 23, 29, 0.92); backdrop-filter: blur(12px); flex-shrink: 0;
+  }
+  .rh-left { display: flex; align-items: center; gap: 9px; }
+  .pulse-beacon {
+    width: 9px; height: 9px; border-radius: 50%; background: var(--working);
+    box-shadow: 0 0 12px var(--working); animation: beat 2s infinite;
+  }
+  @keyframes beat { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.4); opacity: 0.5; } }
+  .rh-title { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+  .rh-right { display: flex; align-items: center; gap: 7px; }
+  .uso-pill {
+    padding: 5px 9px; border-radius: 999px; background: var(--petrol-1);
+    border: 1px solid var(--line); color: var(--sub); font-size: 8.5px; cursor: pointer;
+  }
+  .uso-pill strong { color: var(--ink); }
+  .new-btn {
+    width: 34px; height: 34px; border-radius: 10px; border: none;
+    background: var(--waiting); color: #061116; font-size: 21px; font-weight: 600;
+    display: grid; place-items: center; cursor: pointer;
+  }
+
+  /* Filter Pills */
+  .filter-bar {
+    display: flex; gap: 6px; padding: 0 16px 11px; overflow-x: auto; scrollbar-width: none;
+    border-bottom: 1px solid var(--line); flex-shrink: 0;
+  }
+  .filter-bar::-webkit-scrollbar { display: none; }
+  .f-pill {
+    flex: 0 0 auto; padding: 6px 11px; border-radius: 999px;
+    border: 1px solid var(--line); background: rgba(255,255,255,0.03);
+    color: var(--sub); font-family: var(--mono); font-size: 8.5px; cursor: pointer;
+  }
+  .f-pill.active { background: var(--ink); color: #061116; border-color: var(--ink); font-weight: 600; }
+
+  /* Vertical Glowing Timeline River */
+  .river-scroll {
+    position: relative; flex: 1; min-height: 0; overflow-y: auto; padding: 16px 15px 24px 36px;
+  }
+  .river-rail {
+    position: absolute; left: 21px; top: 16px; bottom: 24px; width: 2px;
+    background: linear-gradient(180deg, var(--waiting) 0%, var(--blocked) 32%, var(--working) 62%, rgba(111,142,153,0.22) 100%);
+  }
+
+  .event-node {
+    position: relative; margin-bottom: 14px;
+  }
+  .node-dot {
+    position: absolute; left: -21px; top: 15px; width: 12px; height: 12px; border-radius: 50%;
+    background: var(--petrol-0); border: 2.5px solid var(--accent);
+    box-shadow: 0 0 12px var(--accent); z-index: 2;
+  }
+  .node-card {
+    padding: 12px 13px; border-radius: 18px;
+    background: linear-gradient(155deg, color-mix(in srgb, var(--accent) 10%, var(--petrol-1)), rgba(10, 26, 33, 0.92));
+    border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--line));
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .nc-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .nc-id { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .nc-name { font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+  .nc-time { font-size: 8.2px; color: var(--sub); }
+  .nc-body { font-size: 13px; line-height: 1.4; color: var(--ink); }
+  .nc-photos { display: flex; gap: 8px; }
+  .nc-photo {
+    width: 96px; height: 54px; border-radius: 10px; overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.16); position: relative; cursor: pointer;
+  }
+  .nc-photo span { position: absolute; bottom: 3px; left: 5px; font-family: var(--mono); font-size: 6.8px; background: rgba(6,17,22,0.72); padding: 1px 5px; border-radius: 4px; }
+  .nc-inline { display: flex; gap: 6px; }
+  .nc-in {
+    flex: 1; height: 35px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--petrol-0); color: var(--ink); padding: 0 10px; font-family: var(--sans); font-size: 12.5px; outline: none;
+  }
+  .nc-act {
+    height: 35px; padding: 0 12px; border-radius: 10px; border: none;
+    background: var(--accent); color: #061116; font-family: var(--mono); font-weight: 700; font-size: 8.5px; cursor: pointer;
+  }
+  .nc-foot {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding-top: 7px; border-top: 1px solid rgba(140,200,215,0.1);
+  }
+  .energy-bars { display: inline-flex; gap: 2.5px; }
+  .energy-bars i { width: 5.5px; height: 5px; border-radius: 1.5px; background: rgba(140,200,215,0.18); display: block; }
+  .thread-btn {
+    background: none; border: none; color: var(--ink); font-family: var(--mono); font-size: 8.2px; cursor: pointer;
+  }
+  .stop-link {
+    padding: 4px 8px; border-radius: 7px; border: 1px solid var(--blocked);
+    background: rgba(255,111,97,0.14); color: var(--blocked); font-family: var(--mono); font-size: 7.8px; cursor: pointer;
+  }
+
+  /* Agenda mode swipe rows inside river */
+  .sw-wrap { position: relative; overflow: hidden; border-radius: 14px; margin-bottom: 7px; border: 1px solid var(--line); }
+  .sw-bg { position: absolute; inset: 0 0 0 auto; display: flex; z-index: 1; }
+  .sw-btn { border: none; padding: 0 11px; font-family: var(--mono); font-size: 8px; color: #061116; font-weight: 700; cursor: pointer; }
+  .sw-btn.pin { background: var(--working); }
+  .sw-btn.ren { background: var(--waiting); }
+  .sw-btn.stp { background: var(--blocked); color: #fff; }
+  .sw-row { position: relative; z-index: 2; display: flex; align-items: center; gap: 9px; padding: 10px 11px; background: var(--petrol-1); transition: transform 0.2s ease; cursor: pointer; }
+  .sw-row.open { transform: translateX(-182px); }
+
+  /* Full-Screen Thread View */
+  .thread-view {
+    position: absolute; inset: 0; z-index: 40; background: var(--petrol-0);
+    display: flex; flex-direction: column;
+    transform: translateX(100%); transition: transform 0.28s cubic-bezier(0.22,1,0.36,1);
+  }
+  .thread-view.open { transform: translateX(0); }
+  .tv-head {
+    padding: 15px 14px 11px; background: var(--petrol-1); border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .tv-feed { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .msg { max-width: 88%; padding: 10px 13px; border-radius: 16px; font-size: 13.5px; line-height: 1.42; }
+  .msg.agent { align-self: flex-start; background: var(--petrol-1); border: 1px solid var(--line); }
+  .msg.user { align-self: flex-end; background: #165e6d; color: #fff; }
+  .msg.queued { border: 1.5px dashed var(--waiting); background: rgba(255,209,102,0.12); color: var(--ink); }
+  .mfoot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; font-family: var(--mono); font-size: 7.5px; opacity: 0.72; }
+  .cp { background: none; border: none; color: inherit; font: inherit; cursor: pointer; }
+  .ticks.read { color: var(--blue); opacity: 1; }
+  .tv-form { padding: 10px 12px 16px; background: var(--petrol-1); border-top: 1px solid var(--line); display: flex; gap: 8px; }
+  .tv-in { flex: 1; height: 40px; border-radius: 12px; border: 1px solid var(--line); background: var(--petrol-0); color: var(--ink); padding: 0 13px; font-family: var(--sans); font-size: 13.5px; outline: none; }
+  .tv-send { height: 40px; padding: 0 15px; border-radius: 12px; border: none; background: var(--working); color: #061116; font-family: var(--mono); font-weight: 700; font-size: 9px; cursor: pointer; }
+
+  /* Reception Modal */
+  .overlay { position: absolute; inset: 0; z-index: 55; background: rgba(4,12,16,0.84); backdrop-filter: blur(14px); display: none; flex-direction: column; justify-content: flex-end; padding: 12px; }
+  .overlay.open { display: flex; }
+  .modal { background: var(--petrol-1); border: 1px solid rgba(140,200,215,0.28); border-radius: 24px; padding: 17px; max-height: 86%; overflow-y: auto; display: flex; flex-direction: column; gap: 11px; }
+  .flbl { display: block; color: var(--sub); font-size: 8.5px; margin-bottom: 4px; }
+  .fin, .fta { width: 100%; border-radius: 11px; border: 1px solid var(--line); background: var(--petrol-0); color: var(--ink); padding: 9px 11px; font-family: var(--sans); font-size: 13px; outline: none; }
+  .fta { min-height: 60px; resize: none; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ch { padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--petrol-0); color: var(--sub); font-family: var(--mono); font-size: 8.5px; cursor: pointer; }
+  .ch.on { background: var(--working); color: #061116; border-color: var(--working); font-weight: 700; }
+  .e5 { display: grid; grid-template-columns: repeat(5,1fr); gap: 5px; }
+  .e5 button { padding: 7px 2px; border-radius: 9px; border: 1px solid var(--line); background: var(--petrol-0); color: var(--sub); font-family: var(--mono); font-size: 8.5px; cursor: pointer; }
+  .e5 button.on { background: var(--waiting); color: #061116; border-color: var(--waiting); font-weight: 700; }
+  .toast { position: absolute; top: 56px; left: 50%; transform: translateX(-50%); z-index: 80; padding: 6px 13px; border-radius: 999px; background: var(--working); color: #061116; font-family: var(--mono); font-weight: 700; font-size: 8.5px; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="toast mono" id="toast"></div>
+
+  <header class="river-head">
+    <div class="rh-left">
+      <span class="pulse-beacon"></span>
+      <span class="rh-title">Agent Hub · Flujo</span>
+    </div>
+    <div class="rh-right">
+      <button class="mono uso-pill" onclick="showToast('5H: 38% (19:20) · SEMANA: 61% (LUN)')">5H <strong>38%</strong> · 7D <strong>61%</strong></button>
+      <button class="new-btn" onclick="openOv('recOv')" aria-label="Nuevo encargo">+</button>
+    </div>
+  </header>
+
+  <nav class="filter-bar">
+    <button class="f-pill active" data-f="all">RÍO VIVO</button>
+    <button class="f-pill" data-f="urgent" id="fUrg">URGENTES (2)</button>
+    <button class="f-pill" data-f="working">TRABAJANDO (2)</button>
+    <button class="f-pill" data-f="resting">DESCANSO 24H</button>
+    <button class="f-pill" data-f="agenda">AGENDA · 7</button>
+  </nav>
+
+  <main class="river-scroll" id="riverScroll"></main>
+
+  <!-- Full-Screen Thread View -->
+  <section class="thread-view" id="threadView">
+    <div class="tv-head" id="tvHead"></div>
+    <div class="tv-feed" id="tvFeed"></div>
+    <form class="tv-form" id="chatForm">
+      <input class="tv-in" id="chatInput" placeholder="Responder en el hilo…" autocomplete="off">
+      <button class="tv-send" type="submit">ENVIAR</button>
+    </form>
+  </section>
+
+  <!-- Reception Modal -->
+  <div class="overlay" id="recOv">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><div class="mono" style="color:var(--waiting)">RECEPCIÓN · INYECTAR EN FLUJO</div><div style="font-size:18px;font-weight:700">Nuevo encargo</div></div>
+        <button class="ch" onclick="closeOv('recOv')">✕</button>
+      </div>
+      <div><label class="mono flbl">ASUNTO</label><input class="fin" id="rSub" value="Generar métricas semanales"></div>
+      <div><label class="mono flbl">TEXTO</label><textarea class="fta" id="rTxt">Recopilar conversiones de los últimos 7 días y compararlas contra el mes anterior.</textarea></div>
+      <div><label class="mono flbl">FOTOS Y EQUIPO</label>
+        <div class="chips">
+          <button type="button" class="ch on" onclick="this.classList.toggle('on')">📷 dashboard.png</button>
+          <button type="button" class="ch on" onclick="this.classList.toggle('on')">ANALYTICS</button>
+          <button type="button" class="ch on" onclick="this.classList.toggle('on')">SQL</button>
+          <button type="button" class="ch" onclick="this.classList.toggle('on')">GIT</button>
+        </div>
+      </div>
+      <div><label class="mono flbl">CLASE</label>
+        <div class="chips" id="clsP">
+          <button type="button" class="ch" data-v="Apex">APEX</button>
+          <button type="button" class="ch on" data-v="Core">CORE</button>
+          <button type="button" class="ch" data-v="Pulse">PULSE</button>
+          <button type="button" class="ch" data-v="Spark">SPARK</button>
+        </div>
+      </div>
+      <div><label class="mono flbl">ENERGÍA (5 NIVELES)</label>
+        <div class="e5" id="engP">
+          <button type="button" data-l="1">1</button>
+          <button type="button" data-l="2">2</button>
+          <button type="button" data-l="3">3</button>
+          <button type="button" class="on" data-l="4">4</button>
+          <button type="button" data-l="5">5</button>
+        </div>
+      </div>
+      <button class="tv-send" style="height:42px;width:100%" id="rLaunch">LANZAR AL RÍO</button>
+    </div>
+  </div>
+</div>
+
+<script src="./mock-data.js"></script>
+<script>
+const C={working:'#3be8b0',waiting:'#ffd166',blocked:'#ff6f61',resting:'#6f8e99',inactive:'#49616b'};
+const L={working:'TRABAJANDO',waiting:'TE ESPERA',blocked:'BLOQUEADO',resting:'DESCANSO',inactive:'INACTIVO'};
+const agents = window.AGENT_CHAT_ADAPTER.buildAgents();
+let filter='all';
+let activeId=window.AGENT_CHAT_ADAPTER.firstAgentId();
+
+function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return Math.abs(h);}
+function spec(id){const h=hash(id);return{sides:3+(h%4),rings:1+((h>>3)%3),dots:2+((h>>6)%5),rot:((h>>10)%60)*Math.PI/180};}
+function svgE(id,col,sz=24){
+  const s=spec(id);let rg='',dt='';const pts=[];
+  for(let r=0;r<s.rings;r++)rg+=`<circle cx="20" cy="20" r="${(16-r*3.2).toFixed(1)}" fill="none" stroke="${col}" stroke-opacity="${(0.35+r*0.22).toFixed(2)}" stroke-width="1.1"/>`;
+  for(let i=0;i<s.sides;i++){const a=s.rot+i*Math.PI*2/s.sides-Math.PI/2;pts.push(`${(20+Math.cos(a)*9.2).toFixed(1)},${(20+Math.sin(a)*9.2).toFixed(1)}`);}
+  for(let i=0;i<s.dots;i++){const a=s.rot+i*Math.PI*2/s.dots;dt+=`<circle cx="${(20+Math.cos(a)*16).toFixed(1)}" cy="${(20+Math.sin(a)*16).toFixed(1)}" r="1.45" fill="${col}"/>`;}
+  return `<svg width="${sz}" height="${sz}" viewBox="0 0 40 40">${rg}<polygon points="${pts.join(' ')}" fill="${col}" fill-opacity="0.2" stroke="${col}" stroke-width="1.35"/>${dt}</svg>`;
+}
+function bars(n,col){let o='<span class="energy-bars">';for(let i=1;i<=5;i++)o+=`<i style="${i<=n?'background:'+col:''}"></i>`;return o+'</span>';}
+function photoSVG(i){const c=i%2?'#3be8b0':'#ffd166';return `<svg viewBox="0 0 100 56" width="100%" height="100%"><rect width="100" height="56" fill="#0d232c"/><path d="M0 42 Q28 18 52 32 T100 14" fill="none" stroke="${c}" stroke-width="1.8"/><circle cx="${30+i*34}" cy="26" r="5" fill="${c}" fill-opacity="0.28" stroke="${c}"/></svg>`;}
+
+function render(){
+  const urgN=agents.filter(a=>a.status==='waiting'||a.status==='blocked').length;
+  document.getElementById('fUrg').textContent=`URGENTES (${urgN})`;
+  document.querySelectorAll('.f-pill').forEach(b=>b.classList.toggle('active',b.dataset.f===filter));
+
+  const container=document.getElementById('riverScroll');
+  if(filter==='agenda'){
+    container.style.paddingLeft='15px';
+    const groups=[
+      ['ANCLADOS',agents.filter(a=>a.pinned)],
+      ['NECESITAN ATENCIÓN',agents.filter(a=>!a.pinned&&(a.status==='waiting'||a.status==='blocked'))],
+      ['TRABAJANDO',agents.filter(a=>!a.pinned&&a.status==='working')],
+      ['TERMINADOS (24H)',agents.filter(a=>!a.pinned&&a.status==='resting')],
+      ['INACTIVOS',agents.filter(a=>!a.pinned&&a.status==='inactive')]
+    ];
+    container.innerHTML=`<div class="mono" style="font-size:8px;color:var(--sub);margin-bottom:6px">TOCA PARA DESLIZAR · DOBLE TOQUE ABRE HILO</div>`+
+    groups.filter(g=>g[1].length).map(([t,items])=>`
+      <div class="mono" style="font-size:8.2px;color:var(--sub);margin:8px 0 5px">${t} (${items.length})</div>
+      ${items.map(a=>`<div class="sw-wrap">
+        <div class="sw-bg">
+          <button class="sw-btn pin" onclick="actPin('${a.id}')">${a.pinned?'QUITAR':'ANCLAR'}</button>
+          <button class="sw-btn ren" onclick="actRen('${a.id}')">RENOMBRAR</button>
+          <button class="sw-btn stp" onclick="actStop('${a.id}')">PARAR</button>
+        </div>
+        <div class="sw-row" onclick="toggleSw(this)" ondblclick="openThread('${a.id}')">
+          ${svgE(a.id,C[a.status],24)}
+          <div style="flex:1;min-width:0">
+            <div style="font-size:13.5px;font-weight:700">${a.name}</div>
+            <div style="font-size:10.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${a.model.toUpperCase()} · ${a.energy}/5 · ${a.task}</div>
+          </div>
+          <span class="mono" style="font-size:8px;color:var(--sub)">⇄</span>
+        </div>
+      </div>`).join('')}
+    `).join('');
+  } else {
+    container.style.paddingLeft='36px';
+    let list=agents.filter(a=>a.status!=='inactive');
+    if(filter==='urgent') list=list.filter(a=>a.status==='waiting'||a.status==='blocked');
+    if(filter==='working') list=list.filter(a=>a.status==='working');
+    if(filter==='resting') list=list.filter(a=>a.status==='resting');
+
+    container.innerHTML='<div class="river-rail"></div>'+list.map(a=>{
+      const col=C[a.status];
+      const albMsg=a.messages.find(m=>m.album);
+      const qCount=a.messages.filter(m=>m.queued).length;
+      return `<article class="event-node" style="--accent:${col}">
+        <span class="node-dot"></span>
+        <div class="node-card">
+          <div class="nc-top">
+            <div class="nc-id">
+              ${svgE(a.id,col,24)}
+              <div class="nc-name">${a.name}${a.unread?'<span style="width:7px;height:7px;border-radius:50%;background:var(--waiting)"></span>':''}</div>
+            </div>
+            <span class="mono nc-time">${a.time} · <strong style="color:${col}">${a.unread?'SIN LEER':L[a.status]}</strong></span>
+          </div>
+
+          <div class="nc-body">${a.notice?a.notice.text:a.task}</div>
+
+          ${albMsg&&a.status==='waiting'?`<div class="nc-photos">${albMsg.album.map((l,i)=>`<div class="nc-photo" onclick="showToast('FOTO: ${l}')">${photoSVG(i)}<span>${l}</span></div>`).join('')}</div>`:''}
+
+          ${a.status==='waiting'?`<form class="nc-inline" onsubmit="riverReply(event,'${a.id}')"><input class="nc-in" id="rv-${a.id}" placeholder="Responder en el río…" autocomplete="off"><button class="nc-act" type="submit">ENVIAR</button></form>`:''}
+          ${a.notice?.perm?`<button class="nc-act" style="background:var(--working);width:100%" onclick="approvePerm('${a.id}')">CONCEDER PERMISO EN SERVIDOR ✓</button>`:''}
+
+          <div class="nc-foot">
+            <div style="display:flex;align-items:center;gap:7px">
+              <span class="mono" style="font-size:8px;color:var(--sub)">${a.model}</span>
+              ${bars(a.energy,col)}
+              ${qCount?`<span class="mono" style="font-size:7.5px;color:var(--waiting)">· ${qCount} COLA</span>`:''}
+            </div>
+            <div style="display:flex;align-items:center;gap:7px">
+              ${a.status==='working'?`<button class="stop-link" onclick="interruptAg('${a.id}')">PARAR</button>`:''}
+              <button class="thread-btn" onclick="openThread('${a.id}')">HILO →</button>
+            </div>
+          </div>
+        </div>
+      </article>`;
+    }).join('');
+  }
+  renderThread();
+}
+
+function renderThread(){
+  const ag=agents.find(a=>a.id===activeId)||agents[0];
+  const col=C[ag.status];
+  document.getElementById('tvHead').innerHTML=`
+    <button class="thread-btn" style="font-size:12px;color:var(--working)" onclick="closeThread()">‹ RÍO</button>
+    <div style="display:flex;align-items:center;gap:8px;min-width:0">
+      ${svgE(ag.id,col,26)}
+      <div style="min-width:0">
+        <div style="font-size:14.5px;font-weight:700">${ag.name}</div>
+        <div class="mono" style="font-size:7.8px;color:${col}">${L[ag.status]} · ${ag.model} ${ag.energy}/5</div>
+      </div>
+    </div>
+    ${ag.status==='working'?`<button class="stop-link" onclick="interruptAg('${ag.id}')">INTERRUMPIR</button>`:`<span class="mono" style="font-size:8px;color:var(--sub)">${ag.time}</span>`}`;
+
+  let html='';
+  if(ag.notice){
+    html+=`<div style="padding:11px 12px;border-radius:14px;background:color-mix(in srgb,${col} 12%,var(--petrol-1));border:1px solid color-mix(in srgb,${col} 45%,transparent)">
+      <div class="mono" style="font-size:8px;color:${col}">◆ ${ag.notice.tag}</div>
+      <div style="font-size:14px;margin-top:4px;line-height:1.38">${ag.notice.text}</div>
+      ${ag.notice.perm?`<button class="nc-act" style="margin-top:8px;background:var(--working)" onclick="approvePerm('${ag.id}')">CONCEDER PERMISO ✓</button>`:''}
+    </div>`;
+  }
+  html+=ag.messages.map(m=>{
+    const tk=m.ticks==='sending'?'◔':m.ticks==='sent'?'✓':m.ticks==='delivered'?'✓✓':m.ticks==='read'?'✓✓':'';
+    const alb=m.album?`<div class="nc-photos" style="margin-top:7px">${m.album.map((l,i)=>`<div class="nc-photo" onclick="showToast('ÁLBUM: ${l}')">${photoSVG(i)}<span>${l}</span></div>`).join('')}</div>`:'';
+    return `<div class="msg ${m.from} ${m.queued?'queued':''}">
+      ${m.queued?'<div class="mono" style="font-size:7.5px;color:var(--waiting);margin-bottom:2px">EN COLA MIENTRAS TRABAJA</div>':''}
+      <div>${m.text}</div>${alb}
+      <div class="mfoot">
+        <button class="cp" onclick="copyTxt('${m.text.replace(/'/g,"\\'")}')">COPIAR</button>
+        <span>${m.time}</span>
+        ${tk?`<span class="ticks ${m.ticks==='read'?'read':''}">${tk}</span>`:''}
+      </div>
+    </div>`;
+  }).join('');
+  const feed=document.getElementById('tvFeed');
+  feed.innerHTML=html;feed.scrollTop=feed.scrollHeight;
+  document.getElementById('chatInput').placeholder=ag.status==='working'?`Encolar para ${ag.name}…`:`Responder a ${ag.name}…`;
+}
+
+document.querySelectorAll('.f-pill').forEach(b=>b.onclick=()=>{filter=b.dataset.f;render();});
+function riverReply(ev,id){
+  ev.preventDefault();
+  const inp=document.getElementById('rv-'+id),txt=inp.value.trim();if(!txt)return;
+  const a=agents.find(x=>x.id===id);
+  a.status='working';a.notice=null;a.task='Ejecutando: '+txt;a.time='Ahora';
+  a.messages.push({from:'user',text:txt,time:'Ahora',ticks:'read'});
+  showToast('RESPUESTA ENVIADA ✓');render();
+}
+function openThread(id){activeId=id;const a=agents.find(x=>x.id===id);if(a&&a.unread)a.unread=false;render();document.getElementById('threadView').classList.add('open');}
+function closeThread(){document.getElementById('threadView').classList.remove('open');}
+function approvePerm(id){const a=agents.find(x=>x.id===id);a.status='working';a.notice=null;a.task='Publicando paquete final en /srv/releases/v2.4';a.time='Ahora';a.messages.push({from:'user',text:'Permiso concedido.',time:'Ahora',ticks:'read'});render();showToast('PERMISO CONCEDIDO');}
+function interruptAg(id){const a=agents.find(x=>x.id===id);a.status='waiting';a.notice={tag:'INTERRUMPIDO',text:'Ejecución pausada en punto seguro.'};render();showToast('INTERRUMPIDO');}
+function toggleSw(el){const w=el.classList.contains('open');document.querySelectorAll('.sw-row.open').forEach(r=>r.classList.remove('open'));if(!w)el.classList.add('open');}
+function actPin(id){const a=agents.find(x=>x.id===id);a.pinned=!a.pinned;render();}
+function actRen(id){const a=agents.find(x=>x.id===id);const n=prompt('Renombrar:',a.name);if(n&&n.trim()){a.name=n.trim();render();}}
+function actStop(id){const a=agents.find(x=>x.id===id);a.status='resting';a.notice=null;a.task='Parado desde Agenda';render();}
+function copyTxt(t){if(navigator.clipboard)navigator.clipboard.writeText(t).catch(()=>{});showToast('COPIADO');}
+function openOv(id){document.getElementById(id).classList.add('open');}
+function closeOv(id){document.getElementById(id).classList.remove('open');}
+
+document.getElementById('chatForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const inp=document.getElementById('chatInput'),txt=inp.value.trim();if(!txt)return;
+  const ag=agents.find(a=>a.id===activeId);
+  const msg={from:'user',text:txt,time:'Ahora',ticks:'sending',queued:ag.status==='working'};
+  ag.messages.push(msg);inp.value='';
+  if(ag.status==='waiting'){ag.status='working';ag.notice=null;ag.task='Ejecutando tu respuesta';}
+  render();
+  setTimeout(()=>{msg.ticks='sent';renderThread();},300);
+  setTimeout(()=>{msg.ticks='delivered';renderThread();},700);
+  setTimeout(()=>{msg.ticks='read';renderThread();},1200);
+});
+document.querySelectorAll('#clsP .ch').forEach(b=>b.onclick=()=>{document.querySelectorAll('#clsP .ch').forEach(x=>x.classList.remove('on'));b.classList.add('on');});
+document.querySelectorAll('#engP button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#engP button').forEach(x=>x.classList.remove('on'));b.classList.add('on');});
+document.getElementById('rLaunch').onclick=()=>{
+  const name=document.getElementById('rSub').value.trim()||'Nuevo encargo';
+  const txt=document.getElementById('rTxt').value.trim();
+  const model=document.querySelector('#clsP .on')?.dataset.v||'Core';
+  const energy=Number(document.querySelector('#engP .on')?.dataset.l||4);
+  const id=name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+agents.length;
+  agents.unshift({id,name,status:'working',pinned:false,model,energy,time:'Ahora',task:txt,messages:[{from:'user',text:txt,time:'Ahora',ticks:'read'}]});
+  closeOv('recOv');filter='all';render();showToast('INYECTADO EN EL RÍO');
+};
+let tt;function showToast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2000);}
+
+render();
+window.AGENT_CHAT_ADAPTER.applyUsageToDOM();
+</script>
+</body>
+</html>

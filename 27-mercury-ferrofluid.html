@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Agent Hub — 27 · Ferrofluido (Mercurio Vivo)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Syne:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --studio: #f1f0ec;
+    --studio-2: #e6e4de;
+    --ink: #121214;
+    --sub: #6c6a66;
+    --working: #0fa974;
+    --waiting: #e08200;
+    --blocked: #d92648;
+    --resting: #767470;
+    --blue: #2678e8;
+    --display: 'Syne', sans-serif;
+    --sans: 'Inter', system-ui, sans-serif;
+    --mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    min-height: 100%; background: #d8d6cf; color: var(--ink); font-family: var(--sans);
+    display: flex; align-items: center; justify-content: center; padding: 12px 0;
+  }
+  .shell {
+    position: relative; width: 412px; height: 915px; flex-shrink: 0; overflow: hidden;
+    background: radial-gradient(circle at 50% 34%, #faf9f6 0%, #efeee9 58%, #e4e2db 100%);
+    border-radius: 38px; border: 1.5px solid #ffffff;
+    box-shadow: 0 38px 100px rgba(18,18,20,0.22);
+    display: flex; flex-direction: column;
+  }
+  @media (max-width: 440px) {
+    html, body { height: 100%; padding: 0; overflow: hidden; }
+    .shell { width: 100vw; height: 100dvh; border-radius: 0; border: none; }
+  }
+  .mono { font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.11em; font-size: 8.8px; }
+
+  .gallery-head {
+    position: relative; z-index: 14; padding: 17px 18px 8px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .g-brand { font-family: var(--display); font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+  .g-btns { display: flex; gap: 7px; align-items: center; }
+  .g-pill {
+    padding: 6px 10px; border-radius: 999px; background: rgba(255,255,255,0.75);
+    border: 1px solid rgba(18,18,20,0.1); color: var(--sub); font-size: 8.5px; cursor: pointer;
+  }
+  .g-pill strong { color: var(--ink); }
+  .g-plus {
+    width: 34px; height: 34px; border-radius: 50%; border: none;
+    background: var(--ink); color: #fff; font-size: 20px; display: grid; place-items: center; cursor: pointer;
+  }
+
+  /* Interactive Liquid Mercury Ferrofluid Stage (420px gallery centerpiece!) */
+  .mercury-stage {
+    position: relative; height: 420px; flex-shrink: 0;
+  }
+  #ferroCanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; }
+  .stage-caption {
+    position: absolute; bottom: 14px; left: 0; right: 0; text-align: center; pointer-events: none;
+    color: var(--sub); font-size: 8.2px;
+  }
+
+  /* Matte-Black Floating Decision Capsule below Mercury Sculpture */
+  .capsule-zone {
+    position: relative; z-index: 15; flex: 1; min-height: 0;
+    padding: 0 14px 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+  }
+  .agent-strip {
+    display: flex; gap: 7px; overflow-x: auto; scrollbar-width: none;
+  }
+  .agent-strip::-webkit-scrollbar { display: none; }
+  .a-chip {
+    flex: 0 0 auto; display: inline-flex; align-items: center; gap: 7px;
+    padding: 7px 11px 7px 8px; border-radius: 999px; background: #fff;
+    border: 1.5px solid rgba(18,18,20,0.08); color: var(--ink); font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: all 0.2s;
+  }
+  .a-chip.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .a-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+
+  .dark-capsule {
+    flex: 1; min-height: 0; border-radius: 28px; padding: 16px 16px 14px;
+    background: #121215; color: #f6f5f2;
+    box-shadow: 0 20px 50px rgba(18,18,20,0.28);
+    display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+  }
+  .dc-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .dc-name { font-family: var(--display); font-size: 18px; font-weight: 600; }
+  .dc-body { font-size: 17px; font-weight: 500; line-height: 1.32; color: #ffffff; cursor: pointer; }
+  .dc-photos { display: flex; gap: 8px; }
+  .dc-ph { width: 92px; height: 52px; border-radius: 10px; overflow: hidden; border: 1px solid rgba(255,255,255,0.16); position: relative; cursor: pointer; }
+  .dc-ph span { position: absolute; bottom: 3px; left: 5px; font-family: var(--mono); font-size: 6.8px; background: rgba(0,0,0,0.7); padding: 1px 4px; border-radius: 4px; }
+  .dc-form { display: flex; gap: 7px; align-items: center; }
+  .dc-in {
+    flex: 1; height: 40px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.16);
+    background: rgba(255,255,255,0.07); color: #fff; padding: 0 14px; font-family: var(--sans); font-size: 13px; outline: none;
+  }
+  .dc-send {
+    height: 40px; padding: 0 15px; border-radius: 999px; border: none;
+    background: #ffffff; color: #121215; font-family: var(--mono); font-weight: 700; font-size: 9px; cursor: pointer;
+  }
+  .perm-btn {
+    padding: 9px 14px; border-radius: 999px; border: none; background: var(--working); color: #04150f;
+    font-family: var(--mono); font-weight: 700; font-size: 9.5px; cursor: pointer;
+  }
+  .energy-bars { display: inline-flex; gap: 2.5px; }
+  .energy-bars i { width: 5.5px; height: 5px; border-radius: 1.5px; background: rgba(255,255,255,0.2); display: block; }
+
+  /* Full Chat Slide-Up */
+  .chat-drawer {
+    position: absolute; inset: 46px 0 0 0; z-index: 40; border-radius: 30px 30px 0 0;
+    background: #121215; color: #f6f5f2; display: flex; flex-direction: column; overflow: hidden;
+    transform: translateY(105%); transition: transform 0.32s cubic-bezier(0.22,1,0.36,1);
+    box-shadow: 0 -20px 60px rgba(0,0,0,0.45);
+  }
+  .chat-drawer.open { transform: translateY(0); }
+  .cd-head { padding: 14px 16px 11px; border-bottom: 1px solid rgba(255,255,255,0.1); display: flex; justify-content: space-between; align-items: center; }
+  .cd-feed { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .msg { max-width: 88%; padding: 10px 13px; border-radius: 18px; font-size: 13.5px; line-height: 1.42; }
+  .msg.agent { align-self: flex-start; background: #1e1f24; }
+  .msg.user { align-self: flex-end; background: #f1f0ec; color: #121215; }
+  .msg.queued { border: 1.5px dashed var(--waiting); background: rgba(224,130,0,0.14); color: #fff; }
+  .mfoot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; font-family: var(--mono); font-size: 7.5px; opacity: 0.7; }
+  .cp { background: none; border: none; color: inherit; font: inherit; cursor: pointer; }
+  .ticks.read { color: var(--blue); opacity: 1; }
+  .cd-form { padding: 10px 13px 16px; border-top: 1px solid rgba(255,255,255,0.1); display: flex; gap: 8px; }
+
+  /* Modals */
+  .overlay { position: absolute; inset: 0; z-index: 55; background: rgba(18,18,20,0.58); backdrop-filter: blur(12px); display: none; flex-direction: column; justify-content: flex-end; padding: 12px; }
+  .overlay.open { display: flex; }
+  .modal { background: var(--studio); border-radius: 26px; padding: 18px; max-height: 86%; overflow-y: auto; display: flex; flex-direction: column; gap: 11px; color: var(--ink); }
+  .flbl { display: block; color: var(--sub); font-size: 8.5px; margin-bottom: 4px; }
+  .fin, .fta { width: 100%; border-radius: 12px; border: 1px solid rgba(18,18,20,0.14); background: #fff; color: var(--ink); padding: 9px 11px; font-family: var(--sans); font-size: 13px; outline: none; }
+  .fta { min-height: 60px; resize: none; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ch { padding: 6px 10px; border-radius: 999px; border: 1px solid rgba(18,18,20,0.14); background: #fff; color: var(--sub); font-family: var(--mono); font-size: 8.5px; cursor: pointer; }
+  .ch.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .e5 { display: grid; grid-template-columns: repeat(5,1fr); gap: 5px; }
+  .e5 button { padding: 7px 2px; border-radius: 10px; border: 1px solid rgba(18,18,20,0.14); background: #fff; color: var(--sub); font-family: var(--mono); font-size: 8.5px; cursor: pointer; }
+  .e5 button.on { background: var(--waiting); color: #fff; border-color: var(--waiting); }
+  .sw-wrap { position: relative; overflow: hidden; border-radius: 14px; margin-bottom: 6px; border: 1px solid rgba(18,18,20,0.1); }
+  .sw-bg { position: absolute; inset: 0 0 0 auto; display: flex; z-index: 1; }
+  .sw-btn { border: none; padding: 0 11px; font-family: var(--mono); font-size: 8px; color: #fff; cursor: pointer; }
+  .sw-btn.pin { background: #121215; }
+  .sw-btn.ren { background: var(--waiting); }
+  .sw-btn.stp { background: var(--blocked); }
+  .sw-row { position: relative; z-index: 2; display: flex; align-items: center; gap: 9px; padding: 9px 11px; background: #fff; transition: transform 0.2s ease; cursor: pointer; }
+  .sw-row.open { transform: translateX(-182px); }
+  .toast { position: absolute; top: 56px; left: 50%; transform: translateX(-50%); z-index: 80; padding: 7px 14px; border-radius: 999px; background: var(--ink); color: #fff; font-family: var(--mono); font-size: 8.5px; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="toast mono" id="toast"></div>
+
+  <header class="gallery-head">
+    <span class="g-brand">Agent Hub</span>
+    <div class="g-btns">
+      <button class="mono g-pill" onclick="showToast('5H: 38% (19:20) · SEMANA: 61% (LUN)')">5H <strong>38%</strong> · 7D <strong>61%</strong></button>
+      <button class="mono g-pill" style="color:var(--ink)" onclick="openOv('agOv')">AGENDA</button>
+      <button class="g-plus" onclick="openOv('recOv')" aria-label="Nuevo encargo">+</button>
+    </div>
+  </header>
+
+  <!-- Interactive Ferrofluid Liquid-Mercury Centerpiece -->
+  <section class="mercury-stage">
+    <canvas id="ferroCanvas"></canvas>
+    <div class="mono stage-caption">TOCA O MUEVE SOBRE EL FERROFLUIDO · ESCULTURA REACTIVA</div>
+  </section>
+
+  <!-- Agent Dock + Matte-Black Decision Capsule -->
+  <section class="capsule-zone">
+    <div class="agent-strip" id="agentStrip"></div>
+    <article class="dark-capsule" id="darkCapsule"></article>
+  </section>
+
+  <!-- Full Chat Drawer -->
+  <section class="chat-drawer" id="chatDrawer">
+    <div class="cd-head" id="cdHead"></div>
+    <div class="cd-feed" id="cdFeed"></div>
+    <form class="cd-form" id="sheetForm">
+      <input class="dc-in" id="sheetInput" placeholder="Escribir mensaje…" autocomplete="off">
+      <button class="dc-send" type="submit">ENVIAR</button>
+    </form>
+  </section>
+
+  <!-- Reception Modal -->
+  <div class="overlay" id="recOv">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><div class="mono" style="color:var(--working)">RECEPCIÓN</div><div style="font-family:var(--display);font-size:19px;font-weight:700">Nuevo encargo</div></div>
+        <button class="ch" onclick="closeOv('recOv')">✕</button>
+      </div>
+      <div><label class="mono flbl">ASUNTO</label><input class="fin" id="rSub" value="Comprimir activos 3D"></div>
+      <div><label class="mono flbl">TEXTO</label><textarea class="fta" id="rTxt">Aplicar compresión Draco a mallas GLB y verificar carga en móvil < 1,2 s.</textarea></div>
+      <div><label class="mono flbl">FOTOS Y EQUIPO</label>
+        <div class="chips">
+          <button type="button" class="ch on" onclick="this.classList.toggle('on')">📷 malla.png</button>
+          <button type="button" class="ch on" onclick="this.classList.toggle('on')">3D</button>
+          <button type="button" class="ch on" onclick="this.classList.toggle('on')">GIT</button>
+          <button type="button" class="ch" onclick="this.classList.toggle('on')">DEPLOY</button>
+        </div>
+      </div>
+      <div><label class="mono flbl">CLASE</label>
+        <div class="chips" id="clsP">
+          <button type="button" class="ch" data-v="Apex">APEX</button>
+          <button type="button" class="ch on" data-v="Core">CORE</button>
+          <button type="button" class="ch" data-v="Pulse">PULSE</button>
+          <button type="button" class="ch" data-v="Spark">SPARK</button>
+        </div>
+      </div>
+      <div><label class="mono flbl">ENERGÍA (5 NIVELES)</label>
+        <div class="e5" id="engP">
+          <button type="button" data-l="1">1</button>
+          <button type="button" data-l="2">2</button>
+          <button type="button" data-l="3">3</button>
+          <button type="button" class="on" data-l="4">4</button>
+          <button type="button" data-l="5">5</button>
+        </div>
+      </div>
+      <button class="dc-send" style="height:44px;width:100%;background:var(--ink);color:#fff" id="rLaunch">LANZAR ENCARGO</button>
+    </div>
+  </div>
+
+  <!-- Agenda Modal -->
+  <div class="overlay" id="agOv">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><div class="mono" style="color:var(--sub)">TOCA PARA DESLIZAR</div><div style="font-family:var(--display);font-size:19px;font-weight:700">Agenda · 7</div></div>
+        <button class="ch" onclick="closeOv('agOv')">✕</button>
+      </div>
+      <div id="agBody"></div>
+    </div>
+  </div>
+</div>
+
+<script src="./mock-data.js"></script>
+<script>
+const C={working:'#0fa974',waiting:'#f59e0b',blocked:'#f43f5e',resting:'#8c8a85',inactive:'#63615d'};
+const L={working:'TRABAJANDO',waiting:'TE ESPERA',blocked:'BLOQUEADO',resting:'DESCANSO',inactive:'INACTIVO'};
+const agents = window.AGENT_CHAT_ADAPTER.buildAgents();
+let selectedId=window.AGENT_CHAT_ADAPTER.firstAgentId();
+let magnetX=0,magnetY=0,magnetForce=0;
+
+function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return Math.abs(h);}
+function spec(id){const h=hash(id);return{sides:3+(h%4),rings:1+((h>>3)%3),dots:2+((h>>6)%5),rot:((h>>10)%60)*Math.PI/180};}
+function svgE(id,col,sz=20){
+  const s=spec(id);let rg='',dt='';const pts=[];
+  for(let r=0;r<s.rings;r++)rg+=`<circle cx="20" cy="20" r="${(16-r*3.2).toFixed(1)}" fill="none" stroke="${col}" stroke-opacity="${(0.35+r*0.22).toFixed(2)}" stroke-width="1.1"/>`;
+  for(let i=0;i<s.sides;i++){const a=s.rot+i*Math.PI*2/s.sides-Math.PI/2;pts.push(`${(20+Math.cos(a)*9.2).toFixed(1)},${(20+Math.sin(a)*9.2).toFixed(1)}`);}
+  for(let i=0;i<s.dots;i++){const a=s.rot+i*Math.PI*2/s.dots;dt+=`<circle cx="${(20+Math.cos(a)*16).toFixed(1)}" cy="${(20+Math.sin(a)*16).toFixed(1)}" r="1.45" fill="${col}"/>`;}
+  return `<svg width="${sz}" height="${sz}" viewBox="0 0 40 40">${rg}<polygon points="${pts.join(' ')}" fill="${col}" fill-opacity="0.2" stroke="${col}" stroke-width="1.35"/>${dt}</svg>`;
+}
+function bars(n,col){let o='<span class="energy-bars">';for(let i=1;i<=5;i++)o+=`<i style="${i<=n?'background:'+col:''}"></i>`;return o+'</span>';}
+function photoSVG(i){const c=i%2?'#0fa974':'#f59e0b';return `<svg viewBox="0 0 96 54" width="100%" height="100%"><rect width="96" height="54" fill="#1e1f24"/><path d="M0 40 Q26 18 48 30 T96 14" fill="none" stroke="${c}" stroke-width="1.8"/><circle cx="${28+i*30}" cy="26" r="5" fill="${c}" fill-opacity="0.28" stroke="${c}"/></svg>`;}
+
+function render(){
+  const order={waiting:0,blocked:1,working:2,resting:3};
+  const list=agents.filter(a=>a.status!=='inactive').sort((a,b)=>order[a.status]-order[b.status]);
+  document.getElementById('agentStrip').innerHTML=list.map(a=>{
+    const col=C[a.status];
+    return `<button class="a-chip ${a.id===selectedId?'active':''}" style="--accent:${col}" onclick="selectAg('${a.id}')">
+      <span class="a-dot"></span><span>${a.name}</span>${a.unread?'<span class="mono" style="font-size:7px;color:var(--waiting)">•</span>':''}
+    </button>`;
+  }).join('');
+
+  const ag=agents.find(a=>a.id===selectedId)||agents[0];
+  const col=C[ag.status];
+  const albMsg=ag.messages.find(m=>m.album);
+
+  document.getElementById('darkCapsule').innerHTML=`
+    <div class="dc-top">
+      <div style="display:flex;align-items:center;gap:9px">
+        ${svgE(ag.id,col,28)}
+        <div>
+          <div class="dc-name">${ag.name}</div>
+          <div style="display:flex;align-items:center;gap:6px">
+            <span class="mono" style="font-size:7.8px;color:${col}">${L[ag.status]} · ${ag.model}</span>
+            ${bars(ag.energy,col)}
+          </div>
+        </div>
+      </div>
+      <button class="g-pill" style="background:rgba(255,255,255,0.1);color:#fff;border-color:rgba(255,255,255,0.16)" onclick="openDrawer()">CHAT ↗</button>
+    </div>
+
+    <div class="dc-body" onclick="openDrawer()">${ag.notice?ag.notice.text:ag.task}</div>
+
+    ${albMsg&&ag.status==='waiting'?`<div class="dc-photos">${albMsg.album.map((l,i)=>`<div class="dc-ph" onclick="showToast('FOTO: ${l}')">${photoSVG(i)}<span>${l}</span></div>`).join('')}</div>`:''}
+
+    ${ag.notice?.perm
+      ? `<button class="perm-btn" onclick="approvePerm('${ag.id}')">CONCEDER PERMISO EN SERVIDOR ✓</button>`
+      : `<form class="dc-form" onsubmit="sendCapsule(event)">
+          <input class="dc-in" id="capIn" placeholder="${ag.status==='working'?'Encolar mensaje…':'Responder ahora…'}" autocomplete="off">
+          <button class="dc-send" type="submit">ENVIAR</button>
+        </form>`}`;
+
+  renderDrawer();
+  renderAgenda();
+}
+
+function renderDrawer(){
+  const ag=agents.find(a=>a.id===selectedId)||agents[0];
+  const col=C[ag.status];
+  document.getElementById('cdHead').innerHTML=`
+    <div style="display:flex;align-items:center;gap:9px">
+      ${svgE(ag.id,col,26)}
+      <div>
+        <div class="dc-name" style="font-size:16px">${ag.name}</div>
+        <div class="mono" style="font-size:7.8px;color:${col}">${L[ag.status]} · ${ag.model} ${ag.energy}/5</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:6px">
+      ${ag.status==='working'?`<button class="g-pill" style="background:rgba(244,63,94,0.16);color:#f43f5e;border-color:rgba(244,63,94,0.45)" onclick="interruptAg('${ag.id}')">PARAR</button>`:''}
+      <button class="g-pill" style="background:rgba(255,255,255,0.1);color:#fff" onclick="closeDrawer()">✕</button>
+    </div>`;
+
+  const feed=document.getElementById('cdFeed');
+  feed.innerHTML=ag.messages.map(m=>{
+    const tk=m.ticks==='sending'?'◔':m.ticks==='sent'?'✓':m.ticks==='delivered'?'✓✓':m.ticks==='read'?'✓✓':'';
+    const alb=m.album?`<div class="dc-photos" style="margin-top:7px">${m.album.map((l,i)=>`<div class="dc-ph" onclick="showToast('ÁLBUM: ${l}')">${photoSVG(i)}<span>${l}</span></div>`).join('')}</div>`:'';
+    return `<div class="msg ${m.from} ${m.queued?'queued':''}">
+      ${m.queued?'<div class="mono" style="font-size:7.5px;color:var(--waiting);margin-bottom:2px">EN COLA</div>':''}
+      <div>${m.text}</div>${alb}
+      <div class="mfoot">
+        <button class="cp" onclick="copyTxt('${m.text.replace(/'/g,"\\'")}')">COPIAR</button>
+        <span>${m.time}</span>
+        ${tk?`<span class="ticks ${m.ticks==='read'?'read':''}">${tk}</span>`:''}
+      </div>
+    </div>`;
+  }).join('');
+  feed.scrollTop=feed.scrollHeight;
+}
+
+function renderAgenda(){
+  const groups=[
+    ['ANCLADOS',agents.filter(a=>a.pinned)],
+    ['NECESITAN ATENCIÓN',agents.filter(a=>!a.pinned&&(a.status==='waiting'||a.status==='blocked'))],
+    ['TRABAJANDO',agents.filter(a=>!a.pinned&&a.status==='working')],
+    ['TERMINADOS (24H)',agents.filter(a=>!a.pinned&&a.status==='resting')],
+    ['INACTIVOS',agents.filter(a=>!a.pinned&&a.status==='inactive')]
+  ];
+  document.getElementById('agBody').innerHTML=groups.filter(g=>g[1].length).map(([t,items])=>`
+    <div class="mono" style="font-size:8px;color:var(--sub);margin:6px 0 4px">${t} (${items.length})</div>
+    ${items.map(a=>`<div class="sw-wrap">
+      <div class="sw-bg">
+        <button class="sw-btn pin" onclick="actPin('${a.id}')">${a.pinned?'QUITAR':'ANCLAR'}</button>
+        <button class="sw-btn ren" onclick="actRen('${a.id}')">RENOMBRAR</button>
+        <button class="sw-btn stp" onclick="actStop('${a.id}')">PARAR</button>
+      </div>
+      <div class="sw-row" onclick="toggleSw(this)" ondblclick="closeOv('agOv');selectAg('${a.id}')">
+        ${svgE(a.id,C[a.status],24)}
+        <div style="flex:1;min-width:0">
+          <div style="font-size:13px;font-weight:700">${a.name}</div>
+          <div style="font-size:10.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${a.model.toUpperCase()} · ${a.energy}/5 · ${a.task}</div>
+        </div>
+        <span class="mono" style="font-size:8px;color:var(--sub)">⇄</span>
+      </div>
+    </div>`).join('')}
+  `).join('');
+}
+
+function selectAg(id){selectedId=id;magnetForce=1.4;const a=agents.find(x=>x.id===id);if(a&&a.unread)a.unread=false;render();}
+function openDrawer(){document.getElementById('chatDrawer').classList.add('open');}
+function closeDrawer(){document.getElementById('chatDrawer').classList.remove('open');}
+function sendText(txt){
+  const ag=agents.find(a=>a.id===selectedId);
+  const msg={from:'user',text:txt,time:'Ahora',ticks:'sending',queued:ag.status==='working'};
+  ag.messages.push(msg);magnetForce=1.5;
+  if(ag.status==='waiting'){ag.status='working';ag.notice=null;ag.task='Ejecutando tu indicación';}
+  render();showToast('TRANSMITIDO');
+  setTimeout(()=>{msg.ticks='sent';renderDrawer();},300);
+  setTimeout(()=>{msg.ticks='delivered';renderDrawer();},700);
+  setTimeout(()=>{msg.ticks='read';renderDrawer();},1200);
+}
+function sendCapsule(e){e.preventDefault();const i=document.getElementById('capIn'),v=i.value.trim();if(!v)return;i.value='';sendText(v);}
+document.getElementById('sheetForm').addEventListener('submit',e=>{e.preventDefault();const i=document.getElementById('sheetInput'),v=i.value.trim();if(!v)return;i.value='';sendText(v);});
+function approvePerm(id){const a=agents.find(x=>x.id===id);a.status='working';a.notice=null;a.task='Publicando paquete final en /srv/releases/v2.4';a.messages.push({from:'user',text:'Permiso aprobado.',time:'Ahora',ticks:'read'});magnetForce=1.6;render();showToast('PERMISO CONCEDIDO');}
+function interruptAg(id){const a=agents.find(x=>x.id===id);a.status='waiting';a.notice={tag:'INTERRUMPIDO',text:'Ejecución detenida.'};render();showToast('INTERRUMPIDO');}
+function toggleSw(el){const w=el.classList.contains('open');document.querySelectorAll('.sw-row.open').forEach(r=>r.classList.remove('open'));if(!w)el.classList.add('open');}
+function actPin(id){const a=agents.find(x=>x.id===id);a.pinned=!a.pinned;render();}
+function actRen(id){const a=agents.find(x=>x.id===id);const n=prompt('Renombrar:',a.name);if(n&&n.trim()){a.name=n.trim();render();}}
+function actStop(id){const a=agents.find(x=>x.id===id);a.status='resting';a.notice=null;a.task='Parado desde Agenda';render();}
+function copyTxt(t){if(navigator.clipboard)navigator.clipboard.writeText(t).catch(()=>{});showToast('COPIADO');}
+function openOv(id){document.getElementById(id).classList.add('open');}
+function closeOv(id){document.getElementById(id).classList.remove('open');}
+document.querySelectorAll('#clsP .ch').forEach(b=>b.onclick=()=>{document.querySelectorAll('#clsP .ch').forEach(x=>x.classList.remove('on'));b.classList.add('on');});
+document.querySelectorAll('#engP button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#engP button').forEach(x=>x.classList.remove('on'));b.classList.add('on');});
+document.getElementById('rLaunch').onclick=()=>{
+  const name=document.getElementById('rSub').value.trim()||'Nuevo encargo';
+  const txt=document.getElementById('rTxt').value.trim();
+  const model=document.querySelector('#clsP .on')?.dataset.v||'Core';
+  const energy=Number(document.querySelector('#engP .on')?.dataset.l||4);
+  const id=name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+agents.length;
+  agents.push({id,name,status:'working',pinned:false,model,energy,task:txt,messages:[{from:'user',text:txt,time:'Ahora',ticks:'read'}]});
+  closeOv('recOv');selectAg(id);showToast('ENCARGO ACTIVO');
+};
+let tt;function showToast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2000);}
+
+/* Interactive Liquid-Mercury Ferrofluid Sculpture on Light Studio Backdrop */
+const canvas=document.getElementById('ferroCanvas'),ctx=canvas.getContext('2d');
+function sizeC(){const dpr=Math.min(window.devicePixelRatio||1,2);canvas.width=Math.round(canvas.clientWidth*dpr);canvas.height=Math.round(canvas.clientHeight*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);}
+sizeC();
+canvas.addEventListener('pointermove',e=>{
+  const r=canvas.getBoundingClientRect();
+  magnetX=(e.clientX-r.left-r.width*0.5)/120;
+  magnetY=(e.clientY-r.top-r.height*0.48)/120;
+  magnetForce=Math.min(1.2,magnetForce+0.12);
+});
+canvas.addEventListener('click',()=>{magnetForce=1.8;});
+
+let lt=performance.now();
+function loop(now){
+  const dt=Math.min(0.05,(now-lt)/1000);lt=now;const t=now/1000;
+  if(magnetForce>0)magnetForce=Math.max(0,magnetForce-dt*1.1);
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  ctx.clearRect(0,0,w,h);
+
+  const ag=agents.find(a=>a.id===selectedId)||agents[0];
+  const rimCol=C[ag.status];
+  const cx=w*0.5+magnetX*8*magnetForce;
+  const cy=h*0.48+magnetY*8*magnetForce;
+  const baseR=118*(1+0.03*Math.sin(t*1.25));
+  const spiky=ag.status==='blocked'?1.65:(ag.status==='waiting'?1.2:0.75);
+
+  // Realistic soft floor drop-shadow under floating mercury orb
+  const sh=ctx.createRadialGradient(w*0.5,cy+150,8,w*0.5,cy+150,115);
+  sh.addColorStop(0,'rgba(18,18,22,0.22)');sh.addColorStop(1,'rgba(18,18,22,0)');
+  ctx.fillStyle=sh;ctx.beginPath();ctx.ellipse(w*0.5,cy+150,115,24,0,0,Math.PI*2);ctx.fill();
+
+  // Build organic ferrofluid harmonic contour
+  function traceBlob(radiusScale,phaseOff){
+    ctx.beginPath();
+    const steps=120;
+    for(let i=0;i<=steps;i++){
+      const a=(i/steps)*Math.PI*2;
+      const pull=Math.cos(a-Math.atan2(magnetY,magnetX))*magnetForce*16;
+      const spikes=
+        Math.sin(a*6+t*2.2+phaseOff)*(6.5*spiky)+
+        Math.cos(a*9-t*2.8+phaseOff)*(3.8*spiky)+
+        Math.sin(a*3+t*1.1)*7+
+        Math.max(0,pull);
+      const rr=baseR*radiusScale+spikes;
+      const x=cx+Math.cos(a)*rr,y=cy+Math.sin(a)*rr;
+      i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+    }
+    ctx.closePath();
+  }
+
+  // Colored magnetic aura rim behind mercury
+  ctx.save();
+  traceBlob(1.03,0.4);
+  ctx.fillStyle=rimCol;ctx.globalAlpha=0.22+magnetForce*0.18;ctx.filter='blur(16px)';ctx.fill();
+  ctx.restore();
+
+  // Main liquid-chrome dark mercury body
+  ctx.save();
+  traceBlob(1,0);
+  const bodyG=ctx.createRadialGradient(cx-38,cy-42,10,cx,cy,baseR*1.3);
+  bodyG.addColorStop(0,'#636773');
+  bodyG.addColorStop(0.24,'#22242a');
+  bodyG.addColorStop(0.62,'#0c0d10');
+  bodyG.addColorStop(0.88,'#1b1d24');
+  bodyG.addColorStop(1,rimCol);
+  ctx.fillStyle=bodyG;ctx.fill();
+  ctx.clip();
+
+  // Flowing studio light-box chrome specular reflections across mercury surface
+  for(let k=0;k<3;k++){
+    const lx=cx-44+Math.sin(t*0.9+k*2)*24;
+    const ly=cy-50+Math.cos(t*0.7+k*1.5)*20;
+    const lg=ctx.createRadialGradient(lx,ly,2,lx,ly,54-k*10);
+    lg.addColorStop(0,k===0?'rgba(255,255,255,0.88)':rimCol+'aa');
+    lg.addColorStop(0.45,k===0?'rgba(240,242,248,0.22)':rimCol+'28');
+    lg.addColorStop(1,'rgba(255,255,255,0)');
+    ctx.fillStyle=lg;ctx.beginPath();ctx.arc(lx,ly,54-k*10,0,Math.PI*2);ctx.fill();
+  }
+
+  // Secondary lower horizon reflection
+  const lowG=ctx.createRadialGradient(cx+26,cy+56,4,cx+26,cy+56,64);
+  lowG.addColorStop(0,rimCol+'bb');lowG.addColorStop(0.5,rimCol+'22');lowG.addColorStop(1,'transparent');
+  ctx.fillStyle=lowG;ctx.beginPath();ctx.arc(cx+26,cy+56,64,0,Math.PI*2);ctx.fill();
+  ctx.restore();
+
+  requestAnimationFrame(loop);
+}
+render();
+requestAnimationFrame(loop);
+window.AGENT_CHAT_ADAPTER.applyUsageToDOM();
+</script>
+</body>
+</html>

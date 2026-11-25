@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Agent Hub — 10 · Teatro de Prismas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-0: #05040f;
+    --bg-1: #1c1245;
+    --ink: #ece9ff;
+    --ink-2: #a29bd6;
+    --working: #5ff2c8;
+    --waiting: #ffc960;
+    --blocked: #ff6b8a;
+    --resting: #8c86b8;
+    --blue-tick: #64b5ff;
+    --border: rgba(188, 174, 255, 0.17);
+    --border-hi: rgba(236, 233, 255, 0.3);
+    --sans: 'Space Grotesk', system-ui, sans-serif;
+    --mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    min-height: 100%; background: #020108; color: var(--ink); font-family: var(--sans);
+    display: flex; align-items: center; justify-content: center; padding: 12px 0;
+  }
+  .phone {
+    position: relative; width: 412px; height: 915px; flex-shrink: 0;
+    border-radius: 36px; overflow: hidden;
+    background: radial-gradient(ellipse 115% 54% at 50% 18%, #1c1245 0%, #0d0823 45%, #05040f 100%);
+    border: 1px solid rgba(188, 174, 255, 0.22);
+    box-shadow: 0 36px 100px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    display: flex; flex-direction: column;
+  }
+  @media (max-width: 440px) {
+    html, body { height: 100%; padding: 0; overflow: hidden; }
+    .phone { width: 100vw; height: 100dvh; border-radius: 0; border: none; }
+  }
+  .mono { font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.12em; font-size: 9.5px; }
+
+  /* Dramatic High-Tilt 3D Orbital Theatre (352px) */
+  .theatre-dome { position: relative; height: 352px; flex-shrink: 0; }
+  #canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; }
+  .top-float {
+    position: absolute; top: 12px; left: 14px; right: 14px; z-index: 12;
+    display: flex; justify-content: space-between; align-items: center; gap: 6px;
+  }
+  .float-badge {
+    padding: 4px 9px; border-radius: 999px; background: rgba(9, 7, 25, 0.6);
+    border: 1px solid var(--border); backdrop-filter: blur(12px);
+    color: var(--ink-2); font-size: 8.5px; cursor: pointer;
+  }
+  .float-badge strong { color: var(--ink); }
+  .reception-core {
+    position: absolute; left: 50%; top: 49%; transform: translate(-50%, -50%);
+    width: 52px; height: 52px; border-radius: 50%; z-index: 11; cursor: pointer;
+    border: 1px solid rgba(236, 233, 255, 0.42);
+    background: radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.28), rgba(34, 22, 86, 0.48) 64%, rgba(5, 4, 15, 0.72));
+    backdrop-filter: blur(12px); color: var(--ink); font-size: 27px; font-weight: 300;
+    display: grid; place-items: center;
+    box-shadow: 0 0 36px rgba(126, 108, 255, 0.5), inset 0 1px 2px rgba(255, 255, 255, 0.42);
+  }
+
+  /* Orbital Roster Dock (Circular Emblem Pods, 66px) */
+  .roster-dock {
+    position: relative; z-index: 15; padding: 0 14px 8px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  }
+  .pod-btn {
+    position: relative; flex: 1; height: 56px; border-radius: 16px;
+    background: rgba(13, 10, 34, 0.66); border: 1px solid var(--border);
+    backdrop-filter: blur(14px); cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    transition: transform 0.2s ease, border-color 0.2s, background 0.2s;
+  }
+  .pod-btn.active {
+    transform: translateY(-2px);
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 16%, rgba(18, 13, 46, 0.86));
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4), 0 0 16px color-mix(in srgb, var(--accent) 26%, transparent);
+  }
+  .pod-lbl { font-size: 8.5px; color: var(--ink-2); max-width: 56px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pod-btn.active .pod-lbl { color: var(--ink); font-weight: 600; }
+  .pod-ring {
+    position: absolute; top: 4px; right: 5px; width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent); box-shadow: 0 0 7px var(--accent);
+  }
+
+  /* 3D Perspective Stacked Crystal Chat Deck (Bottom ~485px) */
+  .prism-deck-stage {
+    position: relative; z-index: 16; flex: 1; min-height: 0;
+    margin: 0 12px 12px; perspective: 1100px;
+    display: flex; flex-direction: column;
+  }
+  /* Back peeking card (3rd in stack) */
+  .peek-card-deep {
+    position: absolute; left: 18px; right: 18px; top: 0; height: 34px; border-radius: 20px 20px 0 0;
+    background: rgba(16, 12, 42, 0.55); border: 1px solid rgba(188, 174, 255, 0.14);
+    transform: translateY(0) scale(0.95); z-index: 1; pointer-events: none;
+  }
+  /* Next peeking card (clickable!) */
+  .peek-card-next {
+    position: relative; z-index: 3; margin: 10px 8px -14px; padding: 9px 13px 20px;
+    border-radius: 20px 20px 0 0;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--next-accent) 22%, rgba(22, 16, 56, 0.92)), rgba(12, 9, 32, 0.94));
+    border: 1px solid color-mix(in srgb, var(--next-accent) 55%, transparent);
+    backdrop-filter: blur(16px); cursor: pointer;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    transition: transform 0.25s ease, filter 0.25s ease;
+  }
+  .peek-card-next:hover { transform: translateY(-4px); filter: brightness(1.1); }
+  .peek-left { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  .peek-title { font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Front Active Crystal Prism Chat Card */
+  .front-prism {
+    position: relative; z-index: 5; flex: 1; min-height: 0;
+    border-radius: 24px;
+    background: linear-gradient(170deg, rgba(24, 17, 60, 0.94) 0%, rgba(9, 7, 25, 0.98) 100%);
+    border: 1px solid color-mix(in srgb, var(--accent) 56%, rgba(236, 233, 255, 0.2));
+    backdrop-filter: blur(24px);
+    display: flex; flex-direction: column; overflow: hidden;
+    box-shadow: 0 -12px 34px rgba(0, 0, 0, 0.56), 0 0 26px color-mix(in srgb, var(--accent) 18%, transparent);
+    transform-origin: 50% 85%;
+    transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
+  }
+  .front-prism.flipping {
+    transform: rotateX(10deg) translateY(18px) scale(0.95);
+    opacity: 0.4;
+  }
+  /* Specular glass sheen line across top edge */
+  .front-prism::before {
+    content: ''; position: absolute; left: 12%; right: 12%; top: 0; height: 1.5px;
+    background: linear-gradient(90deg, transparent, var(--accent), #ffffff, var(--accent), transparent);
+    opacity: 0.9; pointer-events: none;
+  }
+
+  .prism-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 11px 13px 9px; border-bottom: 1px solid rgba(188, 174, 255, 0.13);
+  }
+  .ph-id { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .ph-name { font-size: 15px; font-weight: 700; }
+  .energy-bars { display: inline-flex; gap: 2px; }
+  .energy-bars i { display: block; width: 4.5px; height: 6px; border-radius: 1.5px; background: rgba(162, 155, 214, 0.2); }
+  .flip-btn {
+    padding: 5px 9px; border-radius: 9px; border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.05); color: var(--ink);
+    font-family: var(--mono); font-size: 8.5px; cursor: pointer; flex-shrink: 0;
+  }
+  .flip-btn.coral { border-color: rgba(255, 107, 138, 0.55); color: var(--blocked); background: rgba(255, 107, 138, 0.14); }
+
+  .prism-feed { flex: 1; overflow-y: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .notice-strip {
+    padding: 9px 11px; border-radius: 13px;
+    background: color-mix(in srgb, var(--accent) 12%, rgba(9, 7, 25, 0.78));
+    border: 1px solid color-mix(in srgb, var(--accent) 48%, transparent);
+    font-size: 12.4px; line-height: 1.38;
+  }
+  .perm-btn {
+    margin-top: 7px; padding: 6px 11px; border-radius: 9px;
+    border: 1px solid rgba(95, 242, 200, 0.58); background: rgba(95, 242, 200, 0.16);
+    color: var(--working); font-family: var(--mono); font-size: 8.5px; cursor: pointer;
+  }
+  .msg { max-width: 88%; padding: 8px 11px; border-radius: 14px; font-size: 12.5px; line-height: 1.38; }
+  .msg.agent { align-self: flex-start; background: rgba(162, 155, 214, 0.11); border: 1px solid rgba(162, 155, 214, 0.15); border-bottom-left-radius: 4px; }
+  .msg.user { align-self: flex-end; background: rgba(108, 92, 231, 0.28); border: 1px solid rgba(154, 140, 255, 0.35); border-bottom-right-radius: 4px; }
+  .msg.queued { border-style: dashed; border-color: rgba(255, 201, 96, 0.52); background: rgba(255, 201, 96, 0.09); }
+  .msg-foot { display: flex; justify-content: flex-end; align-items: center; gap: 7px; margin-top: 4px; font-family: var(--mono); font-size: 8px; color: var(--ink-2); }
+  .copy-btn { background: none; border: none; color: inherit; font: inherit; cursor: pointer; }
+  .ticks.read { color: var(--blue-tick); }
+  .album-row { display: flex; gap: 8px; margin-top: 6px; }
+  .album-card { width: 92px; height: 56px; border-radius: 8px; overflow: hidden; border: 1px solid rgba(236, 233, 255, 0.24); position: relative; cursor: pointer; }
+  .album-card span { position: absolute; bottom: 2px; left: 5px; font-family: var(--mono); font-size: 7px; color: var(--ink); }
+
+  .composer {
+    padding: 8px 10px 10px; border-top: 1px solid rgba(188, 174, 255, 0.13);
+    display: flex; gap: 7px; background: rgba(6, 5, 18, 0.78);
+  }
+  .composer input {
+    flex: 1; height: 37px; border-radius: 12px; border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.04); color: var(--ink); padding: 0 11px;
+    font-family: var(--sans); font-size: 12.5px; outline: none;
+  }
+  .composer button {
+    height: 37px; padding: 0 13px; border-radius: 12px; border: 1px solid rgba(236, 233, 255, 0.28);
+    background: linear-gradient(135deg, rgba(126, 108, 255, 0.58), rgba(95, 242, 200, 0.28));
+    color: var(--ink); font-family: var(--mono); font-size: 9.5px; cursor: pointer;
+  }
+
+  /* Overlays */
+  .overlay { position: absolute; inset: 0; z-index: 50; background: rgba(4, 3, 12, 0.84); backdrop-filter: blur(16px); display: none; flex-direction: column; justify-content: flex-end; padding: 12px; }
+  .overlay.open { display: flex; }
+  .modal { background: linear-gradient(180deg, rgba(24, 17, 62, 0.97), rgba(9, 7, 26, 0.99)); border: 1px solid var(--border-hi); border-radius: 24px; padding: 16px; max-height: 86%; overflow-y: auto; display: flex; flex-direction: column; gap: 11px; }
+  .field-lbl { display: block; color: var(--ink-2); font-size: 8.5px; margin-bottom: 4px; }
+  .field-in, .field-ta { width: 100%; border-radius: 11px; border: 1px solid var(--border); background: rgba(5, 4, 15, 0.6); color: var(--ink); padding: 8px 10px; font-family: var(--sans); font-size: 12.5px; outline: none; }
+  .field-ta { min-height: 60px; resize: none; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { padding: 5px 9px; border-radius: 9px; border: 1px solid var(--border); background: rgba(255, 255, 255, 0.03); color: var(--ink-2); font-family: var(--mono); font-size: 9px; cursor: pointer; }
+  .chip.on { border-color: var(--working); color: var(--ink); background: rgba(95, 242, 200, 0.15); }
+  .e-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+  .e-btn { padding: 6px 2px; border-radius: 9px; border: 1px solid var(--border); background: rgba(255, 255, 255, 0.03); color: var(--ink-2); font-family: var(--mono); font-size: 8px; text-align: center; cursor: pointer; }
+  .e-btn.on { border-color: var(--waiting); background: rgba(255, 201, 96, 0.16); color: var(--ink); }
+  .cta { padding: 11px; border-radius: 13px; border: 1px solid rgba(95, 242, 200, 0.5); background: linear-gradient(135deg, rgba(124, 107, 255, 0.55), rgba(95, 242, 200, 0.28)); color: var(--ink); font-family: var(--mono); font-size: 10px; letter-spacing: 0.14em; cursor: pointer; }
+  .sw-wrap { position: relative; overflow: hidden; border-radius: 12px; margin-bottom: 6px; }
+  .sw-bg { position: absolute; inset: 0 0 0 auto; display: flex; z-index: 1; }
+  .sw-act { border: none; padding: 0 10px; font-family: var(--mono); font-size: 8px; color: #ece9ff; cursor: pointer; }
+  .sw-act.pin { background: rgba(124, 107, 255, 0.8); }
+  .sw-act.ren { background: rgba(255, 201, 96, 0.78); color: #05040f; }
+  .sw-act.stp { background: rgba(255, 107, 138, 0.84); }
+  .sw-row { position: relative; z-index: 2; display: flex; align-items: center; gap: 9px; padding: 8px 10px; background: rgba(15, 11, 38, 0.97); border: 1px solid var(--border); border-radius: 12px; transition: transform 0.22s ease; cursor: pointer; }
+  .sw-row.open { transform: translateX(-176px); }
+  .toast { position: absolute; top: 48px; left: 50%; transform: translateX(-50%); z-index: 70; padding: 6px 12px; border-radius: 999px; background: rgba(18, 13, 46, 0.96); border: 1px solid var(--working); font-family: var(--mono); font-size: 8.5px; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="toast mono" id="toast"></div>
+
+  <!-- High-Tilt 3D Orbital Theatre -->
+  <section class="theatre-dome">
+    <div class="top-float">
+      <button class="mono float-badge" onclick="showToast('VENTANA 5H: 38% · REINICIO 19:20')">5H <strong>38%</strong></button>
+      <span class="mono" style="color:var(--ink-2);font-size:8.5px">PRISMAS · 10</span>
+      <div style="display:flex;gap:5px">
+        <button class="mono float-badge" onclick="showToast('SEMANA: 61% · REINICIO LUN 09:00')">SEM <strong>61%</strong></button>
+        <button class="mono float-badge" style="color:var(--ink);border-color:rgba(188,174,255,0.34)" onclick="openOv('agOv')">AGENDA</button>
+      </div>
+    </div>
+    <canvas id="canvas"></canvas>
+    <button class="reception-core" onclick="openOv('recOv')" aria-label="Nuevo encargo">+</button>
+  </section>
+
+  <!-- Single Orbital Roster Dock (Circular Emblem Pods) -->
+  <nav class="roster-dock" id="rosterDock"></nav>
+
+  <!-- 3D Perspective Stacked Crystal Chat Cards -->
+  <section class="prism-deck-stage">
+    <div class="peek-card-deep"></div>
+    <div class="peek-card-next" id="peekNext" onclick="shuffleNext()"></div>
+    <article class="front-prism" id="frontPrism">
+      <div class="prism-head" id="prismHead"></div>
+      <div class="prism-feed" id="prismFeed"></div>
+      <form class="composer" id="chatForm">
+        <input id="chatInput" placeholder="Responder al agente…" autocomplete="off">
+        <button type="submit">ENVIAR</button>
+      </form>
+    </article>
+  </section>
+
+  <!-- Reception Modal -->
+  <div class="overlay" id="recOv">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><div class="mono" style="color:var(--working);font-size:8.5px">RECEPCIÓN · NUEVO PRISMA</div><div style="font-size:15.5px;font-weight:600">Nuevo encargo</div></div>
+        <button class="float-badge" onclick="closeOv('recOv')">✕</button>
+      </div>
+      <div><label class="mono field-lbl">ASUNTO</label><input class="field-in" id="recSub" value="Optimizar consultas SQL"></div>
+      <div><label class="mono field-lbl">TEXTO</label><textarea class="field-ta" id="recTxt">Detectar índices faltantes en tabla de pedidos y proponer migración segura.</textarea></div>
+      <div><label class="mono field-lbl">FOTOS Y EQUIPO</label>
+        <div class="chips">
+          <button type="button" class="chip on" onclick="this.classList.toggle('on')">📷 explain-plan.png</button>
+          <button type="button" class="chip on" onclick="this.classList.toggle('on')">SQL</button>
+          <button type="button" class="chip on" onclick="this.classList.toggle('on')">GIT</button>
+          <button type="button" class="chip" onclick="this.classList.toggle('on')">DEPLOY</button>
+        </div>
+      </div>
+      <div><label class="mono field-lbl">CLASE</label>
+        <div class="chips" id="clsPick">
+          <button type="button" class="chip" data-v="Apex">APEX</button>
+          <button type="button" class="chip on" data-v="Core">CORE</button>
+          <button type="button" class="chip" data-v="Pulse">PULSE</button>
+          <button type="button" class="chip" data-v="Spark">SPARK</button>
+        </div>
+      </div>
+      <div><label class="mono field-lbl">ENERGÍA (5 NIVELES)</label>
+        <div class="e-grid" id="engPick">
+          <button type="button" class="e-btn" data-l="1">1 MÍN</button>
+          <button type="button" class="e-btn" data-l="2">2 BAJO</button>
+          <button type="button" class="e-btn" data-l="3">3 MED</button>
+          <button type="button" class="e-btn on" data-l="4">4 ALTO</button>
+          <button type="button" class="e-btn" data-l="5">5 MÁX</button>
+        </div>
+      </div>
+      <button class="cta" id="recLaunch">AÑADIR PRISMA A ÓRBITA</button>
+    </div>
+  </div>
+
+  <!-- Agenda Modal -->
+  <div class="overlay" id="agOv">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><div class="mono" style="color:var(--ink-2);font-size:8.5px">AGENDA · TOCA PARA DESLIZAR</div><div style="font-size:15.5px;font-weight:600">Todos los prismas</div></div>
+        <button class="float-badge" onclick="closeOv('agOv')">✕</button>
+      </div>
+      <div id="agBody"></div>
+    </div>
+  </div>
+</div>
+
+<script src="./mock-data.js"></script>
+<script>
+const C={working:'#5ff2c8',waiting:'#ffc960',blocked:'#ff6b8a',resting:'#8c86b8',inactive:'#5c5588'};
+const L={working:'TRABAJANDO',waiting:'TE ESPERA',blocked:'BLOQUEADO',resting:'DESCANSO',inactive:'INACTIVO'};
+const agents = window.AGENT_CHAT_ADAPTER.buildAgents();
+
+let selectedId=window.AGENT_CHAT_ADAPTER.firstAgentId();
+
+function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return Math.abs(h);}
+function spec(id){const h=hash(id);return{sides:3+(h%4),rings:1+((h>>3)%3),dots:2+((h>>6)%5),rot:((h>>10)%60)*Math.PI/180};}
+function svgEmblem(id,col,sz=26){
+  const s=spec(id);let rg='',dt='';const pts=[];
+  for(let r=0;r<s.rings;r++)rg+=`<circle cx="20" cy="20" r="${(16-r*3.2).toFixed(1)}" fill="none" stroke="${col}" stroke-opacity="${(0.35+r*0.22).toFixed(2)}" stroke-width="1"/>`;
+  for(let i=0;i<s.sides;i++){const a=s.rot+i*Math.PI*2/s.sides-Math.PI/2;pts.push(`${(20+Math.cos(a)*9.2).toFixed(1)},${(20+Math.sin(a)*9.2).toFixed(1)}`);}
+  for(let i=0;i<s.dots;i++){const a=s.rot+i*Math.PI*2/s.dots;dt+=`<circle cx="${(20+Math.cos(a)*16).toFixed(1)}" cy="${(20+Math.sin(a)*16).toFixed(1)}" r="1.45" fill="${col}"/>`;}
+  return `<svg width="${sz}" height="${sz}" viewBox="0 0 40 40">${rg}<polygon points="${pts.join(' ')}" fill="${col}" fill-opacity="0.2" stroke="${col}" stroke-width="1.35"/>${dt}</svg>`;
+}
+function drawEmblem(ctx,id,x,y,r,col,al,hi){
+  const s=spec(id);ctx.save();ctx.translate(x,y);ctx.globalAlpha=al;
+  ctx.beginPath();ctx.arc(0,0,r+3,0,Math.PI*2);ctx.fillStyle='rgba(7,5,20,0.88)';ctx.fill();
+  if(hi){ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.stroke();}
+  for(let i=0;i<s.rings;i++){ctx.beginPath();ctx.arc(0,0,r*(1-i*0.2),0,Math.PI*2);ctx.strokeStyle=col;ctx.globalAlpha=al*(0.35+i*0.22);ctx.lineWidth=1;ctx.stroke();}
+  ctx.globalAlpha=al;ctx.beginPath();
+  for(let i=0;i<s.sides;i++){const a=s.rot+i*Math.PI*2/s.sides-Math.PI/2;const px=Math.cos(a)*r*0.58,py=Math.sin(a)*r*0.58;i?ctx.lineTo(px,py):ctx.moveTo(px,py);}
+  ctx.closePath();ctx.fillStyle=col;ctx.globalAlpha=al*0.26;ctx.fill();ctx.globalAlpha=al;ctx.strokeStyle=col;ctx.lineWidth=1.3;ctx.stroke();
+  for(let i=0;i<s.dots;i++){const a=s.rot+i*Math.PI*2/s.dots;ctx.beginPath();ctx.arc(Math.cos(a)*r,Math.sin(a)*r,1.5,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();}
+  ctx.restore();
+}
+function bars(n,col){let o='<span class="energy-bars">';for(let i=1;i<=5;i++)o+=`<i style="${i<=n?'background:'+col:''}"></i>`;return o+'</span>';}
+function thumbSVG(i){const c=i%2?'#5ff2c8':'#ffc960';return `<svg viewBox="0 0 94 58" width="100%" height="100%"><rect width="94" height="58" fill="#120c32"/><path d="M0 42 Q26 18 48 32 T94 15" fill="none" stroke="${c}" stroke-width="1.6"/><circle cx="${28+i*30}" cy="28" r="5" fill="${c}" fill-opacity="0.28" stroke="${c}"/></svg>`;}
+
+function getOrderedDeck(){
+  const order={waiting:0,blocked:1,working:2,resting:3};
+  return agents.filter(a=>a.status!=='inactive').sort((a,b)=>order[a.status]-order[b.status]);
+}
+function getNextInStack(){
+  const list=getOrderedDeck();
+  const idx=list.findIndex(a=>a.id===selectedId);
+  return list[(idx+1)%list.length];
+}
+
+function render(){
+  const deck=getOrderedDeck();
+  const ag=agents.find(a=>a.id===selectedId)||deck[0];
+  const nextAg=getNextInStack();
+  const col=C[ag.status], nextCol=C[nextAg.status];
+
+  // Roster Dock Pods (first 6: 4 active + 2 resting)
+  document.getElementById('rosterDock').innerHTML=deck.slice(0,6).map(a=>{
+    const ac=C[a.status];
+    const hasPip=a.status==='waiting'||a.status==='blocked'||a.unread;
+    return `<button class="pod-btn ${a.id===selectedId?'active':''}" style="--accent:${ac}" onclick="flipTo('${a.id}')">
+      ${svgEmblem(a.id,ac,24)}
+      <span class="pod-lbl">${a.name.split(' ')[0]}</span>
+      ${hasPip?`<i class="pod-ring" style="--accent:${a.unread?'#ffc960':ac}"></i>`:''}
+    </button>`;
+  }).join('');
+
+  // Peeking Next Card behind Front Prism
+  const peek=document.getElementById('peekNext');
+  peek.style.setProperty('--next-accent',nextCol);
+  peek.innerHTML=`
+    <div class="peek-left">
+      ${svgEmblem(nextAg.id,nextCol,20)}
+      <span class="peek-title">${nextAg.name}</span>
+      <span class="mono" style="font-size:7.8px;color:${nextCol}">· ${nextAg.unread?'SIN LEER':L[nextAg.status]}</span>
+    </div>
+    <span class="mono" style="font-size:8px;color:var(--ink)">TRAER AL FRENTE ↑</span>`;
+
+  // Front Crystal Prism Card
+  const front=document.getElementById('frontPrism');
+  front.style.setProperty('--accent',col);
+  document.getElementById('prismHead').innerHTML=`
+    <div class="ph-id">
+      ${svgEmblem(ag.id,col,30)}
+      <div style="min-width:0">
+        <div class="ph-name">${ag.name}</div>
+        <div style="display:flex;align-items:center;gap:6px">
+          <span class="mono" style="font-size:8.2px;color:${col}">${L[ag.status]} · ${ag.model}</span>
+          ${bars(ag.energy,col)}
+        </div>
+      </div>
+    </div>
+    ${ag.status==='working'
+      ? `<button class="flip-btn coral" onclick="interruptAg('${ag.id}')">INTERRUMPIR</button>`
+      : `<button class="flip-btn" onclick="shuffleNext()">BARAJAR ↻</button>`}`;
+
+  let html='';
+  if(ag.notice){
+    html+=`<div class="notice-strip" style="--accent:${col}">
+      <div class="mono" style="font-size:8px;color:${col};margin-bottom:3px">◆ ${ag.notice.tag}</div>
+      <div>${ag.notice.text}</div>
+      ${ag.notice.perm?`<button class="perm-btn" onclick="approvePerm('${ag.id}')">CONCEDER PERMISO ✓</button>`:''}
+    </div>`;
+  }
+  html+=ag.messages.map(m=>{
+    const tk=m.ticks==='sending'?'◔':m.ticks==='sent'?'✓':m.ticks==='delivered'?'✓✓':m.ticks==='read'?'✓✓':'';
+    const alb=m.album?`<div class="album-row">${m.album.map((l,i)=>`<div class="album-card" onclick="showToast('ÁLBUM: ${l}')">${thumbSVG(i)}<span>${l}</span></div>`).join('')}</div>`:'';
+    return `<div class="msg ${m.from} ${m.queued?'queued':''}">
+      ${m.queued?'<div class="mono" style="font-size:7.5px;color:var(--waiting);margin-bottom:2px">EN COLA MIENTRAS TRABAJA</div>':''}
+      <div>${m.text}</div>${alb}
+      <div class="msg-foot">
+        <button class="copy-btn" onclick="copyTxt('${m.text.replace(/'/g,"\\'")}')">COPIAR</button>
+        <span>${m.time}</span>
+        ${tk?`<span class="ticks ${m.ticks==='read'?'read':''}">${tk}</span>`:''}
+      </div>
+    </div>`;
+  }).join('');
+  const feed=document.getElementById('prismFeed');
+  feed.innerHTML=html;feed.scrollTop=feed.scrollHeight;
+  document.getElementById('chatInput').placeholder=ag.status==='working'?`Encolar para ${ag.name}…`:`Responder a ${ag.name}…`;
+
+  const groups=[
+    ['ANCLADOS',agents.filter(a=>a.pinned)],
+    ['NECESITAN ATENCIÓN',agents.filter(a=>!a.pinned&&(a.status==='waiting'||a.status==='blocked'))],
+    ['TRABAJANDO',agents.filter(a=>!a.pinned&&a.status==='working')],
+    ['TERMINADOS (24H)',agents.filter(a=>!a.pinned&&a.status==='resting')],
+    ['INACTIVOS',agents.filter(a=>!a.pinned&&a.status==='inactive')]
+  ];
+  document.getElementById('agBody').innerHTML=groups.filter(g=>g[1].length).map(([t,items])=>`
+    <div class="mono" style="font-size:8.5px;color:var(--ink-2);margin:6px 0 4px">${t} (${items.length})</div>
+    ${items.map(a=>`<div class="sw-wrap">
+      <div class="sw-bg">
+        <button class="sw-act pin" onclick="actPin('${a.id}')">${a.pinned?'QUITAR':'ANCLAR'}</button>
+        <button class="sw-act ren" onclick="actRen('${a.id}')">RENOMBRAR</button>
+        <button class="sw-act stp" onclick="actStop('${a.id}')">PARAR</button>
+      </div>
+      <div class="sw-row" onclick="toggleSw(this)" ondblclick="closeOv('agOv');flipTo('${a.id}')">
+        ${svgEmblem(a.id,C[a.status],24)}
+        <div style="flex:1;min-width:0">
+          <div style="font-size:12px;font-weight:600">${a.name}</div>
+          <div style="font-size:10px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${a.model.toUpperCase()} · ${a.energy}/5 · ${a.task}</div>
+        </div>
+        <span class="mono" style="font-size:8px;color:var(--ink-2)">⇄</span>
+      </div>
+    </div>`).join('')}
+  `).join('');
+}
+
+function flipTo(id){
+  if(id===selectedId)return;
+  const front=document.getElementById('frontPrism');
+  front.classList.add('flipping');
+  setTimeout(()=>{
+    selectedId=id;
+    const a=agents.find(x=>x.id===id);
+    if(a){if(a.unread)a.unread=false;a.halo=1.2;}
+    render();
+    front.classList.remove('flipping');
+  },160);
+}
+function shuffleNext(){ flipTo(getNextInStack().id); }
+function approvePerm(id){const a=agents.find(x=>x.id===id);a.status='working';a.notice=null;a.halo=1.4;a.task='Publicando versión 2.4 en /srv/releases/v2.4';a.messages.push({from:'user',text:'Permiso concedido.',time:'Ahora',ticks:'read'});render();showToast('PERMISO CONCEDIDO');}
+function interruptAg(id){const a=agents.find(x=>x.id===id);a.status='waiting';a.notice={tag:'INTERRUMPIDO',text:'Ejecución detenida en punto seguro.'};render();showToast('INTERRUMPIDO');}
+function toggleSw(el){const w=el.classList.contains('open');document.querySelectorAll('.sw-row.open').forEach(r=>r.classList.remove('open'));if(!w)el.classList.add('open');}
+function actPin(id){const a=agents.find(x=>x.id===id);a.pinned=!a.pinned;render();}
+function actRen(id){const a=agents.find(x=>x.id===id);const n=prompt('Renombrar:',a.name);if(n&&n.trim()){a.name=n.trim();render();}}
+function actStop(id){const a=agents.find(x=>x.id===id);a.status='resting';a.notice=null;a.task='Parado desde Agenda';render();}
+function copyTxt(t){if(navigator.clipboard)navigator.clipboard.writeText(t).catch(()=>{});showToast('COPIADO');}
+function openOv(id){document.getElementById(id).classList.add('open');}
+function closeOv(id){document.getElementById(id).classList.remove('open');}
+
+document.getElementById('chatForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const inp=document.getElementById('chatInput'),txt=inp.value.trim();if(!txt)return;
+  const ag=agents.find(a=>a.id===selectedId);
+  const msg={from:'user',text:txt,time:'Ahora',ticks:'sending',queued:ag.status==='working'};
+  ag.messages.push(msg);ag.halo=1.3;inp.value='';
+  if(ag.status==='waiting'){ag.status='working';ag.notice=null;ag.task='Ejecutando tu decisión';}
+  render();
+  setTimeout(()=>{msg.ticks='sent';render();},300);
+  setTimeout(()=>{msg.ticks='delivered';render();},700);
+  setTimeout(()=>{msg.ticks='read';render();},1200);
+});
+document.querySelectorAll('#clsPick .chip').forEach(b=>b.onclick=()=>{document.querySelectorAll('#clsPick .chip').forEach(x=>x.classList.remove('on'));b.classList.add('on');});
+document.querySelectorAll('#engPick .e-btn').forEach(b=>b.onclick=()=>{document.querySelectorAll('#engPick .e-btn').forEach(x=>x.classList.remove('on'));b.classList.add('on');});
+document.getElementById('recLaunch').onclick=()=>{
+  const name=document.getElementById('recSub').value.trim()||'Nuevo encargo';
+  const txt=document.getElementById('recTxt').value.trim();
+  const model=document.querySelector('#clsPick .on')?.dataset.v||'Core';
+  const energy=Number(document.querySelector('#engPick .on')?.dataset.l||4);
+  const id=name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+agents.length;
+  agents.push({id,name,status:'working',pinned:false,model,energy,task:txt,angle:Math.random()*6.2,speed:0.34,halo:1.5,messages:[{from:'user',text:txt,time:'Ahora',ticks:'read'}]});
+  closeOv('recOv');flipTo(id);showToast('NUEVO PRISMA EN ÓRBITA');
+};
+let tt;function showToast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2000);}
+
+/* Dramatic Deep-Perspective 3D Orbital Stage */
+const canvas=document.getElementById('canvas'),ctx=canvas.getContext('2d');
+const N=1000,gA=Math.PI*(3-Math.sqrt(5)),pts=[];
+for(let i=0;i<N;i++){const y=1-(i/(N-1))*2,r=Math.sqrt(Math.max(0,1-y*y)),th=gA*i;pts.push({x:Math.cos(th)*r,y,z:Math.sin(th)*r});}
+let hits=[];
+canvas.addEventListener('click',e=>{
+  const r=canvas.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;
+  for(const h of hits){if(Math.hypot(mx-h.x,my-h.y)<=h.r+10){flipTo(h.id);return;}}
+});
+function proj3D(a,rx,ry,tilt,cx,cy){
+  const lx=Math.cos(a)*rx,ly=Math.sin(a)*ry,cT=Math.cos(tilt),sT=Math.sin(tilt);
+  const z=Math.sin(a); // -1 back to +1 front
+  const pScale=1+z*0.24; // dramatic foreground sweep!
+  return{x:cx+(lx*cT-ly*sT)*pScale,y:cy+(lx*sT+ly*cT)*pScale,z,pScale};
+}
+function sizeCanvas(){const dpr=Math.min(window.devicePixelRatio||1,2);canvas.width=Math.round(canvas.clientWidth*dpr);canvas.height=Math.round(canvas.clientHeight*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);}
+sizeCanvas();
+
+let lt=performance.now();
+function frame(now){
+  const dt=Math.min(0.05,(now-lt)/1000);lt=now;const t=now/1000;
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  ctx.clearRect(0,0,w,h);
+
+  const cx=w*0.5,cy=h*0.49;
+  const sphereR=82*(1+0.025*Math.sin(t*1.2));
+
+  const g=ctx.createRadialGradient(cx,cy,sphereR*0.12,cx,cy,175);
+  g.addColorStop(0,'rgba(136,108,255,0.3)');g.addColorStop(0.5,'rgba(64,112,255,0.13)');g.addColorStop(1,'rgba(5,4,15,0)');
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx,cy,175,0,Math.PI*2);ctx.fill();
+
+  const aRx=144,aRy=58,rRx=172,rRy=82;
+  ctx.save();ctx.translate(cx,cy);ctx.rotate(0.11);ctx.beginPath();ctx.setLineDash([2.5,6]);ctx.ellipse(0,0,rRx,rRy,0,0,Math.PI*2);ctx.strokeStyle='rgba(140,134,184,0.22)';ctx.stroke();ctx.restore();
+  ctx.save();ctx.translate(cx,cy);ctx.rotate(-0.19);ctx.beginPath();ctx.ellipse(0,0,aRx,aRy,0,0,Math.PI*2);ctx.strokeStyle='rgba(188,174,255,0.22)';ctx.stroke();ctx.restore();
+
+  const orb=[];
+  for(const ag of agents){
+    if(ag.status==='inactive')continue;
+    ag.angle=(ag.angle+ag.speed*dt)%(Math.PI*2);
+    if(ag.halo>0)ag.halo=Math.max(0,ag.halo-dt*1.3);
+    const isR=ag.status==='resting';
+    const p=isR?proj3D(ag.angle,rRx,rRy,0.11,cx,cy):proj3D(ag.angle,aRx,aRy,-0.19,cx,cy);
+    orb.push({ag,isR,...p});
+  }
+  hits=[];
+  function drawO(o){
+    const {ag,isR,x,y,z,pScale}=o,col=C[ag.status],back=z<0,hi=ag.id===selectedId;
+    const al=isR?(back?0.22:0.62):(back?0.3:0.99);
+    const rad=(isR?9.5:13.5)*pScale*(hi?1.12:1);
+    if(ag.status==='working'){
+      ctx.save();
+      for(let s=1;s<=20;s++){
+        const p1=proj3D(ag.angle-(s-1)*0.032,aRx,aRy,-0.19,cx,cy);
+        const p2=proj3D(ag.angle-s*0.032,aRx,aRy,-0.19,cx,cy);
+        ctx.beginPath();ctx.moveTo(p1.x,p1.y);ctx.lineTo(p2.x,p2.y);
+        ctx.strokeStyle=col;ctx.globalAlpha=(1-s/20)*0.55*al;ctx.lineWidth=(1-s/20)*3.8*pScale;ctx.stroke();
+      }ctx.restore();
+    }
+    if(ag.status==='waiting'||ag.status==='blocked'){
+      for(let r=0;r<2;r++){const ph=(t*0.85+r*0.5)%1;ctx.beginPath();ctx.arc(x,y,rad+ph*25*pScale,0,Math.PI*2);ctx.strokeStyle=col;ctx.globalAlpha=(1-ph)*0.7*al;ctx.lineWidth=1.5;ctx.stroke();}
+      ctx.globalAlpha=1;
+    }
+    if(ag.halo>0){
+      ctx.beginPath();ctx.arc(x,y,rad+(1.5-ag.halo)*24,0,Math.PI*2);ctx.strokeStyle=col;ctx.globalAlpha=Math.min(1,ag.halo)*0.85;ctx.lineWidth=2.2;ctx.stroke();ctx.globalAlpha=1;
+    }
+    drawEmblem(ctx,ag.id,x,y,rad,col,al,hi);
+    if(ag.unread){ctx.beginPath();ctx.arc(x+rad*0.85,y-rad*0.85,3.2,0,Math.PI*2);ctx.fillStyle='#ffc960';ctx.fill();}
+    ctx.save();ctx.globalAlpha=al;ctx.font=`${hi?'600':'500'} ${Math.round((isR?9:10.5)*pScale)}px "Space Grotesk",sans-serif`;ctx.fillStyle=hi?'#ece9ff':'#cfc9f5';ctx.textAlign='center';ctx.fillText(ag.name,x,y+rad+13);ctx.restore();
+    hits.push({id:ag.id,x,y,r:rad+5});
+  }
+
+  orb.filter(o=>o.z<0).forEach(drawO);
+  const ry=t*0.21,rx=0.28,cY=Math.cos(ry),sY=Math.sin(ry),cX=Math.cos(rx),sX=Math.sin(rx),fov=330;
+  for(let i=0;i<N;i++){
+    const p=pts[i],x1=p.x*cY-p.z*sY,z1=p.x*sY+p.z*cY,y2=p.y*cX-z1*sX,z2=p.y*sX+z1*cX;
+    const persp=fov/(fov-z2*sphereR),d=(z2+1)*0.5;
+    ctx.fillStyle=`rgba(${136+Math.round(d*104)},${132+Math.round(d*102)},255,${(0.1+d*0.82).toFixed(2)})`;
+    ctx.beginPath();ctx.arc(cx+x1*sphereR*persp,cy+y2*sphereR*persp,(0.45+d*1.48)*persp,0,Math.PI*2);ctx.fill();
+  }
+  orb.filter(o=>o.z>=0).forEach(drawO);
+  requestAnimationFrame(frame);
+}
+render();
+requestAnimationFrame(frame);
+window.AGENT_CHAT_ADAPTER.applyUsageToDOM();
+</script>
+</body>
+</html>

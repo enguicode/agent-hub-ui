@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Agent Hub — 22 · Planta Arquitectónica en Vivo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --floor: #12151c;
+    --wall: rgba(235, 240, 250, 0.22);
+    --wall-hi: rgba(235, 240, 250, 0.48);
+    --ink: #f1f4f9;
+    --sub: #8b95a8;
+    --working: #2ee6a6;
+    --waiting: #ffb830;
+    --blocked: #ff5470;
+    --resting: #7c879c;
+    --blue: #58b4ff;
+    --sans: 'Space Grotesk', system-ui, sans-serif;
+    --mono: 'IBM Plex Mono', ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    min-height: 100%; background: #090b0f; color: var(--ink); font-family: var(--sans);
+    display: flex; align-items: center; justify-content: center; padding: 12px 0;
+  }
+  .shell {
+    position: relative; width: 412px; height: 915px; flex-shrink: 0; overflow: hidden;
+    background-color: var(--floor);
+    background-image: radial-gradient(rgba(235,240,250,0.06) 1px, transparent 1px);
+    background-size: 16px 16px;
+    border-radius: 34px; border: 1px solid rgba(235,240,250,0.16);
+    box-shadow: 0 40px 110px rgba(0,0,0,0.88);
+    display: flex; flex-direction: column;
+  }
+  @media (max-width: 440px) {
+    html, body { height: 100%; padding: 0; overflow: hidden; }
+    .shell { width: 100vw; height: 100dvh; border-radius: 0; border: none; }
+  }
+  .mono { font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.11em; font-size: 8.8px; }
+
+  /* Blueprint Header */
+  .plan-head {
+    padding: 15px 16px 10px; display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 1px solid var(--wall); background: rgba(18, 21, 28, 0.92); flex-shrink: 0;
+  }
+  .plan-title { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+  .plan-sub { font-size: 8px; color: var(--waiting); margin-top: 2px; }
+  .head-btn {
+    padding: 6px 10px; border-radius: 8px; border: 1px solid var(--wall);
+    background: rgba(255,255,255,0.04); color: var(--ink); font-family: var(--mono); font-size: 8.5px; cursor: pointer;
+  }
+
+  /* Interactive Architectural Floorplan (Full Height Workspace!) */
+  .floorplan {
+    position: relative; flex: 1; min-height: 0; padding: 14px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: 1.35fr 1.15fr 0.85fr 0.65fr;
+    gap: 10px;
+  }
+  /* Glowing Central Server Conduit Spine running down middle */
+  .conduit-spine {
+    position: absolute; left: 50%; top: 14px; bottom: 14px; width: 2px; transform: translateX(-50%);
+    background: linear-gradient(180deg, rgba(255,184,48,0.45), rgba(46,230,166,0.45), rgba(124,135,156,0.2));
+    pointer-events: none; z-index: 1;
+  }
+
+  /* Architectural Glass-Walled Rooms */
+  .room {
+    position: relative; z-index: 2; min-width: 0; padding: 12px 12px 11px;
+    border: 1.5px solid color-mix(in srgb, var(--accent) 44%, var(--wall));
+    background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 14%, #191d27), rgba(18,21,28,0.92));
+    border-radius: 12px; cursor: pointer;
+    display: flex; flex-direction: column; justify-content: space-between;
+    transition: transform 0.18s ease, box-shadow 0.2s ease, border-color 0.2s;
+    overflow: hidden;
+  }
+  .room:hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: 0 10px 28px color-mix(in srgb, var(--accent) 20%, transparent); }
+  /* Architectural Door Opening notch */
+  .room::after {
+    content: ''; position: absolute; bottom: -1px; left: 50%; width: 28px; height: 4px;
+    transform: translateX(-50%); background: var(--floor);
+  }
+  .room.span2 { grid-column: span 2; }
+  .room.urgent-room {
+    box-shadow: inset 0 0 36px color-mix(in srgb, var(--accent) 14%, transparent), 0 0 22px color-mix(in srgb, var(--accent) 16%, transparent);
+  }
+
+  .rm-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+  .rm-tag { font-size: 7.5px; color: var(--accent); }
+  .rm-lamp {
+    width: 9px; height: 9px; border-radius: 50%; background: var(--accent);
+    box-shadow: 0 0 12px var(--accent); flex-shrink: 0;
+  }
+  .rm-lamp.blink { animation: blinkLamp 1.4s infinite; }
+  @keyframes blinkLamp { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(1.3); } }
+
+  .rm-agent { display: flex; align-items: center; gap: 9px; margin: 4px 0; }
+  .rm-name { font-size: 16px; font-weight: 700; line-height: 1.1; }
+  .rm-bubble {
+    padding: 8px 10px; border-radius: 10px; background: rgba(10, 12, 16, 0.72);
+    border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+    font-size: 12.2px; line-height: 1.35; color: var(--ink);
+  }
+  .rm-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .energy-bars { display: inline-flex; gap: 2.5px; }
+  .energy-bars i { width: 6px; height: 4px; background: rgba(255,255,255,0.16); display: block; }
+  .quick-perm {
+    padding: 5px 9px; border-radius: 7px; border: 1px solid var(--working);
+    background: rgba(46,230,166,0.16); color: var(--working);
+    font-family: var(--mono); font-size: 8px; cursor: pointer;
+  }
+
+  /* Reception Lobby Entrance Desk at Bottom of Floorplan */
+  .lobby-room {
+    grid-column: span 2; position: relative; z-index: 2;
+    border: 1.5px dashed var(--wall-hi); border-radius: 14px;
+    background: rgba(25, 29, 39, 0.78); padding: 10px 14px;
+    display: flex; align-items: center; justify-content: space-between; cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+  }
+  .lobby-room:hover { border-color: var(--working); background: rgba(46,230,166,0.08); }
+  .lobby-plus {
+    width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--working);
+    background: rgba(46,230,166,0.16); color: var(--working); font-size: 22px;
+    display: grid; place-items: center;
+  }
+
+  /* Bottom Building Telemetry Footer (Uso) */
+  .plan-footer {
+    padding: 10px 16px 14px; border-top: 1px solid var(--wall); background: rgba(14, 17, 23, 0.96);
+    display: grid; grid-template-columns: 1fr 1fr; gap: 12px; flex-shrink: 0;
+  }
+  .u-col { cursor: pointer; }
+  .u-top { display: flex; justify-content: space-between; font-size: 8.5px; color: var(--sub); margin-bottom: 4px; }
+  .u-top strong { color: var(--ink); }
+  .u-bar { height: 4px; background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden; }
+  .u-bar i { display: block; height: 100%; background: var(--working); }
+  .u-bar.w i { background: var(--waiting); }
+
+  /* Room Zoom-In Chat Sheet Overlay */
+  .chat-drawer {
+    position: absolute; inset: 46px 0 0 0; z-index: 40;
+    background: #141820; border-top: 2px solid var(--accent, var(--waiting));
+    border-radius: 26px 26px 0 0; box-shadow: 0 -20px 60px rgba(0,0,0,0.75);
+    display: flex; flex-direction: column;
+    transform: translateY(105%); transition: transform 0.32s cubic-bezier(0.22,1,0.36,1);
+  }
+  .chat-drawer.open { transform: translateY(0); }
+  .cd-head {
+    padding: 13px 15px 11px; border-bottom: 1px solid var(--wall);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .cd-feed { flex: 1; overflow-y: auto; padding: 13px 15px; display: flex; flex-direction: column; gap: 10px; }
+  .msg { max-width: 88%; padding: 9px 12px; border-radius: 14px; font-size: 13px; line-height: 1.42; }
+  .msg.agent { align-self: flex-start; background: #1e2430; border: 1px solid rgba(255,255,255,0.08); }
+  .msg.user { align-self: flex-end; background: #2659d8; color: #fff; }
+  .msg.queued { border: 1.5px dashed var(--waiting); background: rgba(255,184,48,0.12); color: var(--ink); }
+  .mfoot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; font-family: var(--mono); font-size: 7.5px; opacity: 0.75; }
+  .cp { background: none; border: none; color: inherit; font: inherit; cursor: pointer; }
+  .ticks.read { color: #8ed0ff; opacity: 1; }
+  .album { display: flex; gap: 8px; margin-top: 7px; }
+  .aphoto { width: 96px; height: 56px; border-radius: 10px; overflow: hidden; border: 1px solid var(--wall); position: relative; cursor: pointer; }
+  .aphoto span { position: absolute; bottom: 3px; left: 6px; font-family: var(--mono); font-size: 7px; color: #fff; }
+  .cd-form { padding: 10px 12px 15px; border-top: 1px solid var(--wall); display: flex; gap: 8px; background: #10131a; }
+  .cd-in { flex: 1; height: 40px; border-radius: 12px; border: 1px solid var(--wall); background: #191e29; color: var(--ink); padding: 0 12px; font-family: var(--sans); font-size: 13px; outline: none; }
+  .cd-send { height: 40px; padding: 0 15px; border-radius: 12px; border: none; background: var(--working); color: #091310; font-family: var(--mono); font-weight: 700; font-size: 9px; cursor: pointer; }
+
+  /* Modals */
+  .overlay { position: absolute; inset: 0; z-index: 55; background: rgba(9,11,15,0.84); backdrop-filter: blur(12px); display: none; flex-direction: column; justify-content: flex-end; padding: 12px; }
+  .overlay.open { display: flex; }
+  .modal { background: #171b24; border: 1px solid var(--wall-hi); border-radius: 22px; padding: 16px; max-height: 86%; overflow-y: auto; display: flex; flex-direction: column; gap: 11px; }
+  .flbl { display: block; color: var(--sub); font-size: 8.5px; margin-bottom: 4px; }
+  .fin, .fta { width: 100%; border-radius: 10px; border: 1px solid var(--wall); background: #0f1219; color: var(--ink); padding: 9px 10px; font-family: var(--sans); font-size: 13px; outline: none; }
+  .fta { min-height: 60px; resize: none; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ch { padding: 5px 10px; border-radius: 8px; border: 1px solid var(--wall); background: #10131a; color: var(--sub); font-family: var(--mono); font-size: 8.5px; cursor: pointer; }
+  .ch.on { background: var(--working); color: #091310; border-color: var(--working); font-weight: 600; }
+  .e5 { display: grid; grid-template-columns: repeat(5,1fr); gap: 5px; }
+  .e5 button { padding: 7px 2px; border-radius: 8px; border: 1px solid var(--wall); background: #10131a; color: var(--sub); font-family: var(--mono); font-size: 8px; cursor: pointer; }
+  .e5 button.on { background: var(--waiting); color: #0d0f14; border-color: var(--waiting); font-weight: 700; }
+  .sw-wrap { position: relative; overflow: hidden; border-radius: 12px; margin-bottom: 6px; border: 1px solid var(--wall); }
+  .sw-bg { position: absolute; inset: 0 0 0 auto; display: flex; z-index: 1; }
+  .sw-btn { border: none; padding: 0 10px; font-family: var(--mono); font-size: 8px; color: #fff; cursor: pointer; }
+  .sw-btn.pin { background: #2659d8; }
+  .sw-btn.ren { background: var(--waiting); color: #0d0f14; }
+  .sw-btn.stp { background: var(--blocked); }
+  .sw-row { position: relative; z-index: 2; display: flex; align-items: center; gap: 9px; padding: 9px 10px; background: #171b24; transition: transform 0.2s ease; cursor: pointer; }
+  .sw-row.open { transform: translateX(-180px); }
+  .toast { position: absolute; top: 58px; left: 50%; transform: translateX(-50%); z-index: 80; padding: 6px 13px; border-radius: 999px; background: var(--working); color: #091310; font-family: var(--mono); font-weight: 600; font-size: 8.5px; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="toast mono" id="toast"></div>
+
+  <header class="plan-head">
+    <div>
+      <div class="plan-title">Agent Hub · Planta 01</div>
+      <div class="mono plan-sub" id="floorStatus">● 2 SALAS REQUIEREN TU PASO</div>
+    </div>
+    <button class="head-btn" onclick="openOv('agOv')">AGENDA · 7</button>
+  </header>
+
+  <!-- Interactive Architectural Floorplan -->
+  <main class="floorplan" id="floorplan">
+    <div class="conduit-spine"></div>
+  </main>
+
+  <!-- Building Power / Usage Telemetry Footer -->
+  <footer class="plan-footer">
+    <div class="u-col" onclick="showToast('VENTANA 5H: 38% · REINICIO 19:20')">
+      <div class="mono u-top"><span>ENERGÍA 5H · 19:20</span><strong>38%</strong></div>
+      <div class="u-bar"><i style="width:38%"></i></div>
+    </div>
+    <div class="u-col" onclick="showToast('SEMANA: 61% · REINICIO LUN 09:00')">
+      <div class="mono u-top"><span>SEMANA · LUN</span><strong>61%</strong></div>
+      <div class="u-bar w"><i style="width:61%"></i></div>
+    </div>
+  </footer>
+
+  <!-- Room Zoom-In Chat Sheet -->
+  <section class="chat-drawer" id="chatDrawer">
+    <div class="cd-head" id="cdHead"></div>
+    <div class="cd-feed" id="cdFeed"></div>
+    <form class="cd-form" id="chatForm">
+      <input class="cd-in" id="chatInput" placeholder="Hablar en la sala…" autocomplete="off">
+      <button class="cd-send" type="submit">ENVIAR</button>
+    </form>
+  </section>
+
+  <!-- Reception Modal -->
+  <div class="overlay" id="recOv">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><div class="mono" style="color:var(--working)">RECEPCIÓN · NUEVA SALA</div><div style="font-size:17px;font-weight:700">Asignar encargo</div></div>
+        <button class="head-btn" onclick="closeOv('recOv')">✕</button>
+      </div>
+      <div><label class="mono flbl">ASUNTO</label><input class="fin" id="rSub" value="Auditar tiempos de respuesta API"></div>
+      <div><label class="mono flbl">INSTRUCCIONES</label><textarea class="fta" id="rTxt">Medir latencia p95 en los endpoints principales y generar informe breve.</textarea></div>
+      <div><label class="mono flbl">FOTOS Y EQUIPO</label>
+        <div class="chips">
+          <button type="button" class="ch on" onclick="this.classList.toggle('on')">📷 metricas.png</button>
+          <button type="button" class="ch on" onclick="this.classList.toggle('on')">API</button>
+          <button type="button" class="ch on" onclick="this.classList.toggle('on')">BACKEND</button>
+          <button type="button" class="ch" onclick="this.classList.toggle('on')">GIT</button>
+        </div>
+      </div>
+      <div><label class="mono flbl">CLASE</label>
+        <div class="chips" id="clsP">
+          <button type="button" class="ch" data-v="Apex">APEX</button>
+          <button type="button" class="ch on" data-v="Core">CORE</button>
+          <button type="button" class="ch" data-v="Pulse">PULSE</button>
+          <button type="button" class="ch" data-v="Spark">SPARK</button>
+        </div>
+      </div>
+      <div><label class="mono flbl">ENERGÍA (5 NIVELES)</label>
+        <div class="e5" id="engP">
+          <button type="button" data-l="1">1</button>
+          <button type="button" data-l="2">2</button>
+          <button type="button" data-l="3">3</button>
+          <button type="button" class="on" data-l="4">4</button>
+          <button type="button" data-l="5">5</button>
+        </div>
+      </div>
+      <button class="cd-send" style="height:42px;width:100%" id="rLaunch">ABRIR SALA DE TRABAJO</button>
+    </div>
+  </div>
+
+  <!-- Agenda Modal -->
+  <div class="overlay" id="agOv">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><div class="mono" style="color:var(--sub)">TOCA PARA DESLIZAR</div><div style="font-size:17px;font-weight:700">Directorio de salas</div></div>
+        <button class="head-btn" onclick="closeOv('agOv')">✕</button>
+      </div>
+      <div id="agBody"></div>
+    </div>
+  </div>
+</div>
+
+<script src="./mock-data.js"></script>
+<script>
+const C={working:'#2ee6a6',waiting:'#ffb830',blocked:'#ff5470',resting:'#7c879c',inactive:'#505868'};
+const L={working:'EN MARCHA',waiting:'TE ESPERA',blocked:'BLOQUEADO',resting:'DESCANSO',inactive:'INACTIVO'};
+const agents = window.AGENT_CHAT_ADAPTER.buildAgents();
+let selectedId=window.AGENT_CHAT_ADAPTER.firstAgentId();
+
+function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return Math.abs(h);}
+function spec(id){const h=hash(id);return{sides:3+(h%4),rings:1+((h>>3)%3),dots:2+((h>>6)%5),rot:((h>>10)%60)*Math.PI/180};}
+function svgE(id,col,sz=26){
+  const s=spec(id);let rg='',dt='';const pts=[];
+  for(let r=0;r<s.rings;r++)rg+=`<circle cx="20" cy="20" r="${(16-r*3.2).toFixed(1)}" fill="none" stroke="${col}" stroke-opacity="${(0.35+r*0.22).toFixed(2)}" stroke-width="1.1"/>`;
+  for(let i=0;i<s.sides;i++){const a=s.rot+i*Math.PI*2/s.sides-Math.PI/2;pts.push(`${(20+Math.cos(a)*9.2).toFixed(1)},${(20+Math.sin(a)*9.2).toFixed(1)}`);}
+  for(let i=0;i<s.dots;i++){const a=s.rot+i*Math.PI*2/s.dots;dt+=`<circle cx="${(20+Math.cos(a)*16).toFixed(1)}" cy="${(20+Math.sin(a)*16).toFixed(1)}" r="1.45" fill="${col}"/>`;}
+  return `<svg width="${sz}" height="${sz}" viewBox="0 0 40 40">${rg}<polygon points="${pts.join(' ')}" fill="${col}" fill-opacity="0.2" stroke="${col}" stroke-width="1.35"/>${dt}</svg>`;
+}
+function bars(n,col){let o='<span class="energy-bars">';for(let i=1;i<=5;i++)o+=`<i style="${i<=n?'background:'+col:''}"></i>`;return o+'</span>';}
+function thumb(i){const c=i%2?'#2ee6a6':'#ffb830';return `<svg viewBox="0 0 98 58" width="100%" height="100%"><rect width="98" height="58" fill="#121620"/><path d="M0 42 Q26 18 48 32 T98 15" fill="none" stroke="${c}" stroke-width="1.7"/><circle cx="${30+i*32}" cy="28" r="5" fill="${c}" fill-opacity="0.26" stroke="${c}"/></svg>`;}
+
+function render(){
+  const urgN=agents.filter(a=>a.status==='waiting'||a.status==='blocked').length;
+  document.getElementById('floorStatus').textContent=urgN?`● ${urgN} SALAS REQUIEREN TU PASO`:'● TODAS LAS SALAS OPERATIVAS';
+  document.getElementById('floorStatus').style.color=urgN?'#ffb830':'#2ee6a6';
+
+  const p=agents.find(a=>a.status==='waiting')||agents[0];
+  const f=agents.find(a=>a.status==='blocked')||agents[1];
+  const wrkList=agents.filter(a=>a.status==='working');
+  const s=wrkList[0]||agents[2];
+  const o=wrkList[1]||agents[3];
+  const rest=agents.filter(a=>a.status==='resting');
+
+  const floor=document.getElementById('floorplan');
+  floor.innerHTML=`<div class="conduit-spine"></div>
+    <!-- Room 1: Diseño de portada (full-width decision room if waiting) -->
+    <article class="room span2 ${p.status==='waiting'?'urgent-room':''}" style="--accent:${C[p.status]}" onclick="openRoom('${p.id}')">
+      <div class="rm-top">
+        <span class="mono rm-tag">${p.room} · ${L[p.status]}</span>
+        <span class="rm-lamp ${p.status==='waiting'?'blink':''}"></span>
+      </div>
+      <div class="rm-agent">
+        ${svgE(p.id,C[p.status],34)}
+        <div><div class="rm-name">${p.name}</div><div class="mono" style="font-size:8px;color:var(--sub)">${p.model} · ENERGÍA ${p.energy}/5</div></div>
+      </div>
+      <div class="rm-bubble">${p.notice?p.notice.text:p.task}</div>
+      <div class="rm-foot">
+        ${bars(p.energy,C[p.status])}
+        <span class="mono" style="font-size:8px;color:${C[p.status]}">ENTRAR EN SALA →</span>
+      </div>
+    </article>
+
+    <!-- Room 2: Publicar versión 2.4 -->
+    <article class="room ${f.status==='blocked'?'urgent-room':''}" style="--accent:${C[f.status]}" onclick="openRoom('${f.id}')">
+      <div class="rm-top">
+        <span class="mono rm-tag">${L[f.status]}</span>
+        <span class="rm-lamp ${f.status==='blocked'?'blink':''}"></span>
+      </div>
+      <div class="rm-agent">
+        ${svgE(f.id,C[f.status],26)}
+        <div class="rm-name" style="font-size:14px">${f.name}</div>
+      </div>
+      <div style="font-size:11px;color:var(--sub);line-height:1.3">${f.task}</div>
+      <div class="rm-foot">
+        ${f.notice?.perm?`<button class="quick-perm" onclick="event.stopPropagation();approvePerm('${f.id}')">PERMITIR ✓</button>`:bars(f.energy,C[f.status])}
+      </div>
+    </article>
+
+    <!-- Room 3: Optimizar consultas + Interfaz móvil stacked compact workshops -->
+    <div style="display:flex;flex-direction:column;gap:10px;z-index:2;min-width:0">
+      ${[s,o].map(w=>`<article class="room" style="flex:1;padding:9px 10px;--accent:${C[w.status]}" onclick="openRoom('${w.id}')">
+        <div class="rm-top"><span class="mono rm-tag">${w.model}</span><span class="rm-lamp"></span></div>
+        <div style="display:flex;align-items:center;gap:7px;min-width:0">
+          ${svgE(w.id,C[w.status],22)}
+          <div style="min-width:0;flex:1">
+            <div style="font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${w.name}</div>
+            <div style="font-size:9.8px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${w.task}</div>
+          </div>
+        </div>
+      </article>`).join('')}
+    </div>
+
+    <!-- Room 4: Resting 24h Lounge (span 2) -->
+    <article class="room span2" style="--accent:#7c879c;padding:10px 12px" onclick="openRoom('${rest[0]?.id||agents[4]?.id||agents[0].id}')">
+      <div class="rm-top">
+        <span class="mono rm-tag">SALA DE DESCANSO · ÚLTIMAS 24H</span>
+        <span class="mono" style="font-size:8px;color:${rest.some(r=>r.unread)?'#ffb830':'var(--sub)'}">${rest.some(r=>r.unread)?'● 1 SIN LEER':'AL DÍA'}</span>
+      </div>
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:4px">
+        ${rest.map(r=>`<div style="min-width:0;display:flex;align-items:center;gap:7px;padding:6px 8px;border-radius:8px;background:rgba(10,12,16,0.55);border:1px solid rgba(255,255,255,0.08)" onclick="event.stopPropagation();openRoom('${r.id}')">
+          ${svgE(r.id,C.resting,22)}
+          <div style="min-width:0;flex:1">
+            <div style="font-size:11.5px;font-weight:600;display:flex;align-items:center;gap:4px"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${r.name}</span>${r.unread?'<span style="width:6px;height:6px;flex-shrink:0;border-radius:50%;background:#ffb830"></span>':''}</div>
+            <div style="font-size:9.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${r.task}</div>
+          </div>
+        </div>`).join('')}
+      </div>
+    </article>
+
+    <!-- Reception Lobby Entrance -->
+    <div class="lobby-room" onclick="openOv('recOv')">
+      <div>
+        <div class="mono" style="color:var(--working)">RECEPCIÓN · ENTRADA</div>
+        <div style="font-size:14px;font-weight:600;margin-top:2px">Dar un encargo nuevo</div>
+      </div>
+      <div class="lobby-plus">+</div>
+    </div>`;
+
+  renderChat();
+  renderAgenda();
+}
+
+function renderChat(){
+  const ag=agents.find(a=>a.id===selectedId)||agents[0];
+  const col=C[ag.status];
+  const drawer=document.getElementById('chatDrawer');
+  drawer.style.setProperty('--accent',col);
+  document.getElementById('cdHead').innerHTML=`
+    <div style="display:flex;align-items:center;gap:9px;min-width:0">
+      ${svgE(ag.id,col,28)}
+      <div style="min-width:0">
+        <div style="font-size:15px;font-weight:700">${ag.name}</div>
+        <div class="mono" style="font-size:8px;color:${col}">${ag.room} · ${ag.model} ${ag.energy}/5</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:6px">
+      ${ag.status==='working'?`<button class="head-btn" style="border-color:var(--blocked);color:var(--blocked)" onclick="interruptAg('${ag.id}')">PARAR</button>`:''}
+      <button class="head-btn" onclick="closeRoom()">PLANO ✕</button>
+    </div>`;
+
+  let html='';
+  if(ag.notice){
+    html+=`<div style="padding:10px 12px;border-radius:12px;background:color-mix(in srgb,${col} 12%,#10131a);border:1px solid color-mix(in srgb,${col} 45%,transparent)">
+      <div class="mono" style="font-size:8px;color:${col}">◆ ${ag.notice.tag}</div>
+      <div style="font-size:13.5px;margin-top:4px;line-height:1.38">${ag.notice.text}</div>
+      ${ag.notice.perm?`<button class="quick-perm" style="margin-top:8px" onclick="approvePerm('${ag.id}')">CONCEDER PERMISO ✓</button>`:''}
+    </div>`;
+  }
+  html+=ag.messages.map(m=>{
+    const tk=m.ticks==='sending'?'◔':m.ticks==='sent'?'✓':m.ticks==='delivered'?'✓✓':m.ticks==='read'?'✓✓':'';
+    const alb=m.album?`<div class="album">${m.album.map((l,i)=>`<div class="aphoto" onclick="showToast('ÁLBUM: ${l}')">${thumb(i)}<span>${l}</span></div>`).join('')}</div>`:'';
+    return `<div class="msg ${m.from} ${m.queued?'queued':''}">
+      ${m.queued?'<div class="mono" style="font-size:7.5px;color:var(--waiting);margin-bottom:2px">EN COLA</div>':''}
+      <div>${m.text}</div>${alb}
+      <div class="mfoot">
+        <button class="cp" onclick="copyTxt('${m.text.replace(/'/g,"\\'")}')">COPIAR</button>
+        <span>${m.time}</span>
+        ${tk?`<span class="ticks ${m.ticks==='read'?'read':''}">${tk}</span>`:''}
+      </div>
+    </div>`;
+  }).join('');
+  const feed=document.getElementById('cdFeed');
+  feed.innerHTML=html;feed.scrollTop=feed.scrollHeight;
+  document.getElementById('chatInput').placeholder=ag.status==='working'?`Encolar para ${ag.name}…`:`Responder en ${ag.name}…`;
+}
+
+function renderAgenda(){
+  const groups=[
+    ['ANCLADOS',agents.filter(a=>a.pinned)],
+    ['NECESITAN ATENCIÓN',agents.filter(a=>!a.pinned&&(a.status==='waiting'||a.status==='blocked'))],
+    ['TRABAJANDO',agents.filter(a=>!a.pinned&&a.status==='working')],
+    ['TERMINADOS (24H)',agents.filter(a=>!a.pinned&&a.status==='resting')],
+    ['INACTIVOS',agents.filter(a=>!a.pinned&&a.status==='inactive')]
+  ];
+  document.getElementById('agBody').innerHTML=groups.filter(g=>g[1].length).map(([t,items])=>`
+    <div class="mono" style="font-size:8px;color:var(--sub);margin:6px 0 4px">${t} (${items.length})</div>
+    ${items.map(a=>`<div class="sw-wrap">
+      <div class="sw-bg">
+        <button class="sw-btn pin" onclick="actPin('${a.id}')">${a.pinned?'QUITAR':'ANCLAR'}</button>
+        <button class="sw-btn ren" onclick="actRen('${a.id}')">RENOMBRAR</button>
+        <button class="sw-btn stp" onclick="actStop('${a.id}')">PARAR</button>
+      </div>
+      <div class="sw-row" onclick="toggleSw(this)" ondblclick="closeOv('agOv');openRoom('${a.id}')">
+        ${svgE(a.id,C[a.status],22)}
+        <div style="flex:1;min-width:0">
+          <div style="font-size:13px;font-weight:700">${a.name}</div>
+          <div style="font-size:10.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${a.model.toUpperCase()} · ${a.energy}/5 · ${a.task}</div>
+        </div>
+        <span class="mono" style="font-size:8px;color:var(--sub)">⇄</span>
+      </div>
+    </div>`).join('')}
+  `).join('');
+}
+
+function openRoom(id){selectedId=id;const a=agents.find(x=>x.id===id);if(a&&a.unread)a.unread=false;render();document.getElementById('chatDrawer').classList.add('open');}
+function closeRoom(){document.getElementById('chatDrawer').classList.remove('open');}
+function approvePerm(id){const a=agents.find(x=>x.id===id);a.status='working';a.notice=null;a.task='Publicando versión 2.4 en /srv/releases/v2.4';a.messages.push({from:'user',text:'Permiso concedido.',time:'Ahora',ticks:'read'});render();showToast('PERMISO CONCEDIDO');}
+function interruptAg(id){const a=agents.find(x=>x.id===id);a.status='waiting';a.notice={tag:'INTERRUMPIDO',text:'Ejecución pausada.'};render();showToast('INTERRUMPIDO');}
+function toggleSw(el){const w=el.classList.contains('open');document.querySelectorAll('.sw-row.open').forEach(r=>r.classList.remove('open'));if(!w)el.classList.add('open');}
+function actPin(id){const a=agents.find(x=>x.id===id);a.pinned=!a.pinned;render();}
+function actRen(id){const a=agents.find(x=>x.id===id);const n=prompt('Renombrar:',a.name);if(n&&n.trim()){a.name=n.trim();render();}}
+function actStop(id){const a=agents.find(x=>x.id===id);a.status='resting';a.notice=null;a.task='Parado desde Agenda';render();}
+function copyTxt(t){if(navigator.clipboard)navigator.clipboard.writeText(t).catch(()=>{});showToast('COPIADO');}
+function openOv(id){document.getElementById(id).classList.add('open');}
+function closeOv(id){document.getElementById(id).classList.remove('open');}
+
+document.getElementById('chatForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const inp=document.getElementById('chatInput'),txt=inp.value.trim();if(!txt)return;
+  const ag=agents.find(a=>a.id===selectedId);
+  const msg={from:'user',text:txt,time:'Ahora',ticks:'sending',queued:ag.status==='working'};
+  ag.messages.push(msg);inp.value='';
+  if(ag.status==='waiting'){ag.status='working';ag.notice=null;ag.task='Ejecutando tu indicación';}
+  render();
+  setTimeout(()=>{msg.ticks='sent';renderChat();},300);
+  setTimeout(()=>{msg.ticks='delivered';renderChat();},700);
+  setTimeout(()=>{msg.ticks='read';renderChat();},1200);
+});
+document.querySelectorAll('#clsP .ch').forEach(b=>b.onclick=()=>{document.querySelectorAll('#clsP .ch').forEach(x=>x.classList.remove('on'));b.classList.add('on');});
+document.querySelectorAll('#engP button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#engP button').forEach(x=>x.classList.remove('on'));b.classList.add('on');});
+document.getElementById('rLaunch').onclick=()=>{
+  const name=document.getElementById('rSub').value.trim()||'Nueva sala';
+  const txt=document.getElementById('rTxt').value.trim();
+  const model=document.querySelector('#clsP .on')?.dataset.v||'Core';
+  const energy=Number(document.querySelector('#engP .on')?.dataset.l||4);
+  const id=name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+agents.length;
+  agents.push({id,room:'TALLER NUEVO',name,status:'working',pinned:false,model,energy,task:txt,messages:[{from:'user',text:txt,time:'Ahora',ticks:'read'}]});
+  closeOv('recOv');openRoom(id);showToast('SALA ABIERTA EN PLANTA');
+};
+let tt;function showToast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2000);}
+
+render();
+window.AGENT_CHAT_ADAPTER.applyUsageToDOM();
+</script>
+</body>
+</html>

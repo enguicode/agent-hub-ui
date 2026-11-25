@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Agent Hub — 26C · Presencia Pura (Zen Cinemático)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #020205;
+    --ink: #f7f7fc;
+    --sub: #959ab0;
+    --working: #3ff0c4;
+    --waiting: #ffb84d;
+    --blocked: #ff4d73;
+    --resting: #8890b0;
+    --blue: #5cb8ff;
+    --line: rgba(255, 255, 255, 0.12);
+    --sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    min-height: 100%; background: #000; color: var(--ink); font-family: var(--sans);
+    display: flex; align-items: center; justify-content: center; padding: 12px 0;
+  }
+  .shell {
+    position: relative; width: 412px; height: 915px; flex-shrink: 0; overflow: hidden;
+    background: var(--bg); border-radius: 42px; border: 1px solid rgba(255,255,255,0.13);
+    box-shadow: 0 44px 130px rgba(0,0,0,0.96);
+    display: flex; flex-direction: column;
+  }
+  @media (max-width: 440px) {
+    html, body { height: 100%; padding: 0; overflow: hidden; }
+    .shell { width: 100vw; height: 100dvh; border-radius: 0; border: none; }
+  }
+  .mono { font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.12em; font-size: 8.8px; }
+
+  /* Full-Screen Monumental Tactile Plasma Orb (Swipe Left/Right to Morph!) */
+  #orbCanvas {
+    position: absolute; inset: 0; width: 100%; height: 740px; display: block; z-index: 1;
+    cursor: grab; touch-action: none;
+  }
+  #orbCanvas:active { cursor: grabbing; }
+
+  /* Ultra-Quiet Top Controls */
+  .top-zen {
+    position: relative; z-index: 15; padding: 18px 20px 0;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .ghost-pill {
+    background: rgba(255,255,255,0.05); backdrop-filter: blur(20px);
+    border: 1px solid rgba(255,255,255,0.1); border-radius: 999px;
+    padding: 6px 11px; color: var(--sub); font-size: 8.4px; cursor: pointer;
+  }
+  .ghost-pill strong { color: var(--ink); }
+  .plus-zen {
+    width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.28);
+    background: rgba(255,255,255,0.1); backdrop-filter: blur(18px);
+    color: var(--ink); font-size: 20px; display: grid; place-items: center; cursor: pointer;
+  }
+
+  /* Subtle Side Arrows to Glide between Sentient Orbs */
+  .edge-nav {
+    position: absolute; top: 276px; z-index: 14; width: 34px; height: 48px;
+    border-radius: 999px; border: 1px solid rgba(255,255,255,0.1);
+    background: rgba(255,255,255,0.04); backdrop-filter: blur(12px);
+    color: rgba(255,255,255,0.68); font-size: 20px; cursor: pointer;
+    display: grid; place-items: center; transition: background 0.2s, color 0.2s;
+  }
+  .edge-nav:hover { background: rgba(255,255,255,0.12); color: #fff; }
+  .edge-nav.left { left: 12px; }
+  .edge-nav.right { right: 12px; }
+
+  /* Pure Cinematic Presence Typography */
+  .zen-stage {
+    position: relative; z-index: 10; flex: 1; min-height: 0;
+    display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
+    padding: 0 24px 20px; text-align: center; pointer-events: none;
+    transition: opacity 0.22s ease, transform 0.22s ease;
+  }
+  .zen-stage.morphing { opacity: 0.2; transform: translateY(8px); }
+  .zen-kicker {
+    pointer-events: auto; display: inline-flex; align-items: center; gap: 7px;
+    margin-bottom: 10px; color: var(--accent); font-size: 8.6px; cursor: pointer;
+  }
+  .zen-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+  .zen-name {
+    font-size: 14px; font-weight: 500; color: var(--sub); margin-bottom: 7px;
+    text-shadow: 0 2px 14px rgba(0,0,0,0.95);
+  }
+  .zen-prompt {
+    pointer-events: auto; font-size: 25px; font-weight: 600; line-height: 1.22; letter-spacing: -0.025em;
+    color: var(--ink); text-shadow: 0 4px 32px rgba(0,0,0,0.98); max-width: 344px; cursor: pointer;
+  }
+  .zen-photos {
+    pointer-events: auto; display: flex; justify-content: center; gap: 9px; margin-top: 14px;
+  }
+  .z-ph {
+    width: 112px; height: 58px; border-radius: 15px; overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.22); position: relative; cursor: pointer;
+    box-shadow: 0 12px 26px rgba(0,0,0,0.58);
+  }
+  .z-ph span { position: absolute; bottom: 4px; left: 6px; font-family: var(--mono); font-size: 7px; background: rgba(0,0,0,0.72); padding: 2px 5px; border-radius: 5px; }
+  .zen-pills {
+    pointer-events: auto; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 15px;
+  }
+  .qp {
+    padding: 9px 16px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.22);
+    background: rgba(255,255,255,0.08); backdrop-filter: blur(22px);
+    color: var(--ink); font-family: var(--sans); font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .qp.mint { background: var(--working); color: #02140e; border-color: var(--working); }
+  .qp.coral { border-color: rgba(255,77,115,0.55); background: rgba(255,77,115,0.16); color: var(--blocked); }
+
+  /* Color-Coded Status Pagination Dots (Replaces Cluttered Agent Strip!) */
+  .status-dots {
+    position: relative; z-index: 16; display: flex; align-items: center; justify-content: center;
+    gap: 10px; padding: 0 16px 12px; flex-shrink: 0;
+  }
+  .s-dot {
+    width: 9px; height: 9px; border-radius: 999px; border: none; cursor: pointer;
+    background: var(--dc); opacity: 0.45; transition: all 0.28s cubic-bezier(0.22,1,0.36,1);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--dc) 60%, transparent);
+  }
+  .s-dot.urgent { opacity: 0.88; }
+  .s-dot.active { width: 28px; opacity: 1; box-shadow: 0 0 16px var(--dc); }
+
+  /* Single Sleek Floating Obsidian Command Pill at Bottom */
+  .zen-bottom {
+    position: relative; z-index: 16; padding: 0 16px 18px; flex-shrink: 0;
+  }
+  .cmd-pill {
+    display: flex; align-items: center; gap: 7px; padding: 5px 5px 5px 7px;
+    border-radius: 999px; background: rgba(16, 17, 26, 0.82); backdrop-filter: blur(30px);
+    border: 1px solid rgba(255,255,255,0.18); box-shadow: 0 18px 46px rgba(0,0,0,0.65);
+  }
+  .hist-btn {
+    width: 38px; height: 38px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.12);
+    background: rgba(255,255,255,0.06); color: var(--ink); font-size: 16px;
+    cursor: pointer; display: grid; place-items: center; flex-shrink: 0;
+  }
+  .cmd-in {
+    flex: 1; height: 38px; background: none; border: none; color: var(--ink);
+    padding: 0 8px; font-family: var(--sans); font-size: 14px; outline: none;
+  }
+  .cmd-in::placeholder { color: rgba(149,154,176,0.7); }
+  .cmd-send {
+    width: 38px; height: 38px; border-radius: 50%; border: none;
+    background: var(--ink); color: #020205; font-size: 18px; font-weight: 700;
+    cursor: pointer; display: grid; place-items: center; flex-shrink: 0;
+  }
+
+  /* Slide-Up Full Chat Sheet */
+  .chat-sheet {
+    position: absolute; inset: 44px 0 0 0; z-index: 40; border-radius: 34px 34px 0 0;
+    background: rgba(8, 9, 15, 0.96); backdrop-filter: blur(40px);
+    border-top: 1px solid rgba(255,255,255,0.22);
+    display: flex; flex-direction: column; overflow: hidden;
+    transform: translateY(105%); transition: transform 0.34s cubic-bezier(0.22,1,0.36,1);
+  }
+  .chat-sheet.open { transform: translateY(0); }
+  .cs-head { padding: 13px 16px 11px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .mini-orb { width: 32px; height: 32px; border-radius: 50%; background: radial-gradient(circle at 30% 28%,#fff,var(--accent) 48%,#070812 100%); box-shadow: 0 0 16px var(--accent); flex-shrink: 0; }
+  .cs-feed { flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+  .msg { max-width: 88%; padding: 10px 14px; border-radius: 20px; font-size: 13.8px; line-height: 1.44; }
+  .msg.agent { align-self: flex-start; background: rgba(255,255,255,0.08); border-bottom-left-radius: 5px; }
+  .msg.user { align-self: flex-end; background: rgba(255,255,255,0.18); border-bottom-right-radius: 5px; }
+  .msg.queued { border: 1.5px dashed var(--waiting); background: rgba(255,184,77,0.12); }
+  .mfoot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 5px; font-family: var(--mono); font-size: 7.8px; color: var(--sub); }
+  .cp { background: none; border: none; color: inherit; font: inherit; cursor: pointer; }
+  .ticks.read { color: var(--blue); }
+  .album { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .aphoto { height: 78px; border-radius: 14px; overflow: hidden; border: 1px solid rgba(255,255,255,0.18); position: relative; cursor: pointer; }
+  .aphoto span { position: absolute; bottom: 5px; left: 7px; font-family: var(--mono); font-size: 7.5px; background: rgba(0,0,0,0.68); padding: 2px 5px; border-radius: 4px; }
+  .cs-form { padding: 10px 14px 16px; border-top: 1px solid var(--line); display: flex; gap: 8px; }
+  .energy-bars { display: inline-flex; gap: 2.5px; }
+  .energy-bars i { width: 5px; height: 6px; border-radius: 1.5px; background: rgba(255,255,255,0.18); display: block; }
+
+  /* Lightbox & Modals */
+  .lightbox { position: absolute; inset: 0; z-index: 70; background: rgba(2,2,5,0.92); backdrop-filter: blur(20px); display: none; flex-direction: column; align-items: center; justify-content: center; padding: 20px; gap: 16px; }
+  .lightbox.open { display: flex; }
+  .lb-frame { width: 100%; height: 240px; border-radius: 22px; overflow: hidden; border: 1px solid rgba(255,255,255,0.22); }
+  .overlay { position: absolute; inset: 0; z-index: 55; background: rgba(2,2,5,0.84); backdrop-filter: blur(18px); display: none; flex-direction: column; justify-content: flex-end; padding: 12px; }
+  .overlay.open { display: flex; }
+  .modal { background: #0f111a; border: 1px solid rgba(255,255,255,0.18); border-radius: 28px; padding: 18px; max-height: 86%; overflow-y: auto; display: flex; flex-direction: column; gap: 11px; }
+  .flbl { display: block; color: var(--sub); font-size: 8.5px; margin-bottom: 4px; }
+  .fin, .fta { width: 100%; border-radius: 13px; border: 1px solid var(--line); background: #06070c; color: var(--ink); padding: 9px 11px; font-family: var(--sans); font-size: 13px; outline: none; }
+  .fta { min-height: 60px; resize: none; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ch { padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line); background: #06070c; color: var(--sub); font-family: var(--mono); font-size: 8.5px; cursor: pointer; }
+  .ch.on { background: var(--ink); color: #020205; border-color: var(--ink); font-weight: 700; }
+  .e5 { display: grid; grid-template-columns: repeat(5,1fr); gap: 5px; }
+  .e5 button { padding: 7px 2px; border-radius: 10px; border: 1px solid var(--line); background: #06070c; color: var(--sub); font-family: var(--mono); font-size: 8.5px; cursor: pointer; }
+  .e5 button.on { background: var(--waiting); color: #020205; border-color: var(--waiting); font-weight: 700; }
+  .sw-wrap { position: relative; overflow: hidden; border-radius: 14px; margin-bottom: 6px; border: 1px solid var(--line); }
+  .sw-bg { position: absolute; inset: 0 0 0 auto; display: flex; z-index: 1; }
+  .sw-btn { border: none; padding: 0 11px; font-family: var(--mono); font-size: 8px; color: #020205; font-weight: 700; cursor: pointer; }
+  .sw-btn.pin { background: #a8b2ff; }
+  .sw-btn.ren { background: var(--waiting); }
+  .sw-btn.stp { background: var(--blocked); color: #fff; }
+  .sw-row { position: relative; z-index: 2; display: flex; align-items: center; gap: 9px; padding: 9px 11px; background: #141622; transition: transform 0.2s ease; cursor: pointer; }
+  .sw-row.open { transform: translateX(-182px); }
+  .toast { position: absolute; top: 58px; left: 50%; transform: translateX(-50%); z-index: 80; padding: 7px 14px; border-radius: 999px; background: var(--ink); color: #020205; font-family: var(--mono); font-weight: 700; font-size: 8.5px; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="toast mono" id="toast"></div>
+
+  <canvas id="orbCanvas"></canvas>
+
+  <header class="top-zen">
+    <button class="mono ghost-pill" onclick="showToast('5H: 38% (19:20) · SEMANA: 61% (LUN)')">5H <strong>38%</strong> · 7D <strong>61%</strong></button>
+    <div style="display:flex;gap:7px;align-items:center">
+      <button class="mono ghost-pill" style="color:var(--ink)" onclick="openOv('agOv')">AGENDA · 7</button>
+      <button class="plus-zen" onclick="openOv('recOv')" aria-label="Nuevo encargo">+</button>
+    </div>
+  </header>
+
+  <button class="edge-nav left" onclick="stepAgent(-1)" aria-label="Anterior">‹</button>
+  <button class="edge-nav right" onclick="stepAgent(1)" aria-label="Siguiente">›</button>
+
+  <section class="zen-stage" id="zenStage"></section>
+
+  <!-- Color-Coded Status Pagination Dots -->
+  <nav class="status-dots" id="statusDots"></nav>
+
+  <!-- Single Floating Obsidian Command Pill -->
+  <footer class="zen-bottom">
+    <form class="cmd-pill" id="mainForm">
+      <button type="button" class="hist-btn" title="Abrir chat completo" onclick="openSheet()">≡</button>
+      <input class="cmd-in" id="mainInput" placeholder="Hablar con el agente…" autocomplete="off">
+      <button class="cmd-send" type="submit" aria-label="Enviar">↑</button>
+    </form>
+  </footer>
+
+  <!-- Full Chat Sheet -->
+  <section class="chat-sheet" id="chatSheet">
+    <div class="cs-head" id="csHead"></div>
+    <div class="cs-feed" id="csFeed"></div>
+    <form class="cs-form" id="sheetForm">
+      <input class="cmd-in" id="sheetInput" style="background:rgba(255,255,255,0.06);border-radius:999px;padding:0 15px" placeholder="Escribir…" autocomplete="off">
+      <button class="cmd-send" type="submit">↑</button>
+    </form>
+  </section>
+
+  <!-- Photo Lightbox -->
+  <div class="lightbox" id="lightbox" onclick="closeLightbox()">
+    <div class="mono" style="color:var(--sub)" id="lbTitle">FOTO</div>
+    <div class="lb-frame" id="lbFrame"></div>
+    <button class="ghost-pill" style="color:var(--ink)">CERRAR ✕</button>
+  </div>
+
+  <!-- Reception Modal -->
+  <div class="overlay" id="recOv">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><div class="mono" style="color:var(--working)">RECEPCIÓN · PRESENCIA PURA</div><div style="font-size:18px;font-weight:700">Nuevo encargo</div></div>
+        <button class="ch" onclick="closeOv('recOv')">✕</button>
+      </div>
+      <div><label class="mono flbl">ASUNTO</label><input class="fin" id="rSub" value="Preparar informe mensual"></div>
+      <div><label class="mono flbl">TEXTO</label><textarea class="fta" id="rTxt">Resumir hitos, incidencias cerradas y costes de infraestructura del mes.</textarea></div>
+      <div><label class="mono flbl">FOTOS Y EQUIPO</label>
+        <div class="chips">
+          <button type="button" class="ch on" onclick="this.classList.toggle('on')">📷 graficas.png</button>
+          <button type="button" class="ch on" onclick="this.classList.toggle('on')">DATOS</button>
+          <button type="button" class="ch on" onclick="this.classList.toggle('on')">DOCS</button>
+          <button type="button" class="ch" onclick="this.classList.toggle('on')">GIT</button>
+        </div>
+      </div>
+      <div><label class="mono flbl">CLASE</label>
+        <div class="chips" id="clsP">
+          <button type="button" class="ch" data-v="Apex">APEX</button>
+          <button type="button" class="ch on" data-v="Core">CORE</button>
+          <button type="button" class="ch" data-v="Pulse">PULSE</button>
+          <button type="button" class="ch" data-v="Spark">SPARK</button>
+        </div>
+      </div>
+      <div><label class="mono flbl">ENERGÍA (5 NIVELES)</label>
+        <div class="e5" id="engP">
+          <button type="button" data-l="1">1</button>
+          <button type="button" data-l="2">2</button>
+          <button type="button" data-l="3">3</button>
+          <button type="button" class="on" data-l="4">4</button>
+          <button type="button" data-l="5">5</button>
+        </div>
+      </div>
+      <button class="qp mint" style="width:100%;padding:12px" id="rLaunch">Despertar conciencia</button>
+    </div>
+  </div>
+
+  <!-- Agenda Modal -->
+  <div class="overlay" id="agOv">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><div class="mono" style="color:var(--sub)">TOCA PARA DESLIZAR · DOBLE TOQUE ENFOCA</div><div style="font-size:18px;font-weight:700">Agenda · 7</div></div>
+        <button class="ch" onclick="closeOv('agOv')">✕</button>
+      </div>
+      <div id="agBody"></div>
+    </div>
+  </div>
+</div>
+
+<script src="./mock-data.js"></script>
+<script>
+const C={working:'#3ff0c4',waiting:'#ffb84d',blocked:'#ff4d73',resting:'#8890b0',inactive:'#555b75'};
+const L={working:'TRABAJANDO',waiting:'TE ESPERA',blocked:'BLOQUEADO',resting:'DESCANSO',inactive:'INACTIVO'};
+const ORB_PAL={
+  waiting: ['#ffd270','#ff8426','#fff2cc','#8f330d'],
+  blocked: ['#ff4d73','#ff1f52','#ffbfd0','#630d26'],
+  working: ['#3ff0c4','#19a6ff','#cbfff2','#0d4a5e'],
+  resting: ['#8c96c2','#576094','#d6ddff','#1a1f3a'],
+  inactive:['#555b75','#383d52','#9ea5c2','#161824']
+};
+const agents = window.AGENT_CHAT_ADAPTER.buildAgents();
+
+let selectedId=window.AGENT_CHAT_ADAPTER.firstAgentId();
+let energyPulse=0,dragX=0,dragY=0,dragPull=0,isDragging=false,swipeStartX=0;
+
+function orderedLive(){
+  const order={waiting:0,blocked:1,working:2,resting:3};
+  return agents.filter(a=>a.status!=='inactive').sort((a,b)=>order[a.status]-order[b.status]);
+}
+function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return Math.abs(h);}
+function spec(id){const h=hash(id);return{sides:3+(h%4),rings:1+((h>>3)%3),dots:2+((h>>6)%5),rot:((h>>10)%60)*Math.PI/180};}
+function svgE(id,col,sz=22){
+  const s=spec(id);let rg='',dt='';const pts=[];
+  for(let r=0;r<s.rings;r++)rg+=`<circle cx="20" cy="20" r="${(16-r*3.2).toFixed(1)}" fill="none" stroke="${col}" stroke-opacity="${(0.35+r*0.22).toFixed(2)}" stroke-width="1.1"/>`;
+  for(let i=0;i<s.sides;i++){const a=s.rot+i*Math.PI*2/s.sides-Math.PI/2;pts.push(`${(20+Math.cos(a)*9.2).toFixed(1)},${(20+Math.sin(a)*9.2).toFixed(1)}`);}
+  for(let i=0;i<s.dots;i++){const a=s.rot+i*Math.PI*2/s.dots;dt+=`<circle cx="${(20+Math.cos(a)*16).toFixed(1)}" cy="${(20+Math.sin(a)*16).toFixed(1)}" r="1.45" fill="${col}"/>`;}
+  return `<svg width="${sz}" height="${sz}" viewBox="0 0 40 40">${rg}<polygon points="${pts.join(' ')}" fill="${col}" fill-opacity="0.2" stroke="${col}" stroke-width="1.35"/>${dt}</svg>`;
+}
+function bars(n,col){let o='<span class="energy-bars">';for(let i=1;i<=5;i++)o+=`<i style="${i<=n?'background:'+col:''}"></i>`;return o+'</span>';}
+function photoSVG(i){const c=i%2?'#3ff0c4':'#ffb84d';return `<svg viewBox="0 0 180 100" width="100%" height="100%"><rect width="180" height="100" fill="#141728"/><path d="M0 74 Q46 22 92 52 T180 20" fill="none" stroke="${c}" stroke-width="2.4"/><circle cx="${54+i*66}" cy="44" r="9" fill="${c}" fill-opacity="0.28" stroke="${c}" stroke-width="1.5"/></svg>`;}
+function openLightbox(l,i){document.getElementById('lbTitle').textContent='ÁLBUM · '+l;document.getElementById('lbFrame').innerHTML=photoSVG(i);document.getElementById('lightbox').classList.add('open');}
+function closeLightbox(){document.getElementById('lightbox').classList.remove('open');}
+
+function render(){
+  const list=orderedLive();
+  const ag=agents.find(a=>a.id===selectedId)||list[0];
+  const col=C[ag.status];
+  const albMsg=ag.messages.find(m=>m.album);
+
+  document.getElementById('zenStage').innerHTML=`
+    <div class="mono zen-kicker" style="--accent:${col}" onclick="openSheet()">
+      <span class="zen-dot"></span>
+      <span>${ag.unread?'SIN LEER':L[ag.status]} · ${ag.model} · ${ag.energy}/5</span>
+    </div>
+    <div class="zen-name">${ag.name}</div>
+    <div class="zen-prompt" onclick="openSheet()">${ag.notice?ag.notice.text:ag.task}</div>
+    ${albMsg?`<div class="zen-photos">${albMsg.album.map((l,i)=>`<div class="z-ph" onclick="openLightbox('${l}',${i})">${photoSVG(i)}<span>${l}</span></div>`).join('')}</div>`:''}
+    <div class="zen-pills">
+      ${ag.notice?.perm?`<button class="qp mint" onclick="approvePerm('${ag.id}')">Conceder permiso ✓</button>`:''}
+      ${(ag.notice?.replies||[]).map(r=>`<button class="qp" onclick="sendText('${r.replace(/'/g,"\\'")}')">${r}</button>`).join('')}
+      ${ag.status==='working'?`<button class="qp coral" onclick="interruptAg('${ag.id}')">Interrumpir</button>`:''}
+    </div>`;
+
+  document.getElementById('statusDots').innerHTML=list.map(a=>{
+    const ac=C[a.status];
+    const u=a.status==='waiting'||a.status==='blocked'||a.unread;
+    return `<button class="s-dot ${u?'urgent':''} ${a.id===selectedId?'active':''}" style="--dc:${a.unread?'#ffb84d':ac}" title="${a.name}" onclick="morphTo('${a.id}')"></button>`;
+  }).join('');
+
+  document.getElementById('mainInput').placeholder=ag.status==='working'?`Encolar para ${ag.name}…`:`Hablar con ${ag.name}…`;
+  renderSheet();
+  renderAgenda();
+}
+
+function renderSheet(){
+  const ag=agents.find(a=>a.id===selectedId)||agents[0];
+  const col=C[ag.status];
+  document.getElementById('csHead').innerHTML=`
+    <div style="display:flex;align-items:center;gap:10px;min-width:0">
+      <div class="mini-orb" style="--accent:${col}"></div>
+      <div style="min-width:0">
+        <div style="font-size:15.5px;font-weight:700">${ag.name}</div>
+        <div style="display:flex;align-items:center;gap:6px"><span class="mono" style="font-size:8px;color:${col}">${L[ag.status]} · ${ag.model}</span>${bars(ag.energy,col)}</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:6px">
+      ${ag.status==='working'?`<button class="ghost-pill" style="color:var(--blocked);border-color:rgba(255,77,115,0.45)" onclick="interruptAg('${ag.id}')">PARAR</button>`:''}
+      <button class="ghost-pill" style="color:var(--ink)" onclick="closeSheet()">ORBE ✕</button>
+    </div>`;
+  const feed=document.getElementById('csFeed');
+  feed.innerHTML=ag.messages.map(m=>{
+    const tk=m.ticks==='sending'?'◔':m.ticks==='sent'?'✓':m.ticks==='delivered'?'✓✓':m.ticks==='read'?'✓✓':'';
+    const alb=m.album?`<div class="album">${m.album.map((l,i)=>`<div class="aphoto" onclick="openLightbox('${l}',${i})">${photoSVG(i)}<span>${l}</span></div>`).join('')}</div>`:'';
+    return `<div class="msg ${m.from} ${m.queued?'queued':''}">
+      ${m.queued?'<div class="mono" style="font-size:7.5px;color:var(--waiting);margin-bottom:2px">EN COLA</div>':''}
+      <div>${m.text}</div>${alb}
+      <div class="mfoot">
+        <button class="cp" onclick="copyTxt('${m.text.replace(/'/g,"\\'")}')">COPIAR</button>
+        <span>${m.time}</span>
+        ${tk?`<span class="ticks ${m.ticks==='read'?'read':''}">${tk}</span>`:''}
+      </div>
+    </div>`;
+  }).join('');
+  feed.scrollTop=feed.scrollHeight;
+}
+
+function renderAgenda(){
+  const groups=[
+    ['ANCLADOS',agents.filter(a=>a.pinned)],
+    ['NECESITAN ATENCIÓN',agents.filter(a=>!a.pinned&&(a.status==='waiting'||a.status==='blocked'))],
+    ['TRABAJANDO',agents.filter(a=>!a.pinned&&a.status==='working')],
+    ['TERMINADOS (24H)',agents.filter(a=>!a.pinned&&a.status==='resting')],
+    ['INACTIVOS',agents.filter(a=>!a.pinned&&a.status==='inactive')]
+  ];
+  document.getElementById('agBody').innerHTML=groups.filter(g=>g[1].length).map(([t,items])=>`
+    <div class="mono" style="font-size:8px;color:var(--sub);margin:6px 0 4px">${t} (${items.length})</div>
+    ${items.map(a=>`<div class="sw-wrap">
+      <div class="sw-bg">
+        <button class="sw-btn pin" onclick="actPin('${a.id}')">${a.pinned?'QUITAR':'ANCLAR'}</button>
+        <button class="sw-btn ren" onclick="actRen('${a.id}')">RENOMBRAR</button>
+        <button class="sw-btn stp" onclick="actStop('${a.id}')">PARAR</button>
+      </div>
+      <div class="sw-row" onclick="toggleSw(this)" ondblclick="closeOv('agOv');morphTo('${a.id}')">
+        ${svgE(a.id,C[a.status],24)}
+        <div style="flex:1;min-width:0">
+          <div style="font-size:13px;font-weight:600">${a.name}</div>
+          <div style="font-size:10.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${a.model.toUpperCase()} · ${a.energy}/5 · ${a.task}</div>
+        </div>
+        <span class="mono" style="font-size:8px;color:var(--sub)">⇄</span>
+      </div>
+    </div>`).join('')}
+  `).join('');
+}
+
+function morphTo(id){
+  if(id===selectedId)return;
+  const st=document.getElementById('zenStage');
+  st.classList.add('morphing');
+  energyPulse=1.6;
+  setTimeout(()=>{
+    selectedId=id;
+    const a=agents.find(x=>x.id===id);
+    if(a&&a.unread)a.unread=false;
+    render();
+    st.classList.remove('morphing');
+  },140);
+}
+function stepAgent(dir){
+  const list=orderedLive();
+  const i=list.findIndex(a=>a.id===selectedId);
+  morphTo(list[(i+dir+list.length)%list.length].id);
+}
+function openSheet(){document.getElementById('chatSheet').classList.add('open');}
+function closeSheet(){document.getElementById('chatSheet').classList.remove('open');}
+function sendText(txt){
+  const ag=agents.find(a=>a.id===selectedId);
+  const msg={from:'user',text:txt,time:'Ahora',ticks:'sending',queued:ag.status==='working'};
+  ag.messages.push(msg);energyPulse=1.7;
+  if(ag.status==='waiting'){ag.status='working';ag.notice=null;ag.task='Ejecutando tu indicación: '+txt;}
+  render();showToast('ENVIADO');
+  setTimeout(()=>{msg.ticks='sent';renderSheet();},300);
+  setTimeout(()=>{msg.ticks='delivered';renderSheet();},700);
+  setTimeout(()=>{msg.ticks='read';renderSheet();},1200);
+}
+function approvePerm(id){const a=agents.find(x=>x.id===id);a.status='working';a.notice=null;a.task='Publicando versión 2.4 en /srv/releases/v2.4';a.messages.push({from:'user',text:'Permiso concedido.',time:'Ahora',ticks:'read'});energyPulse=1.8;render();showToast('PERMISO CONCEDIDO');}
+function interruptAg(id){const a=agents.find(x=>x.id===id);a.status='waiting';a.notice={tag:'INTERRUMPIDO',text:'Ejecución detenida en punto seguro.',replies:['Reanudar','Cambiar enfoque']};energyPulse=1.3;render();showToast('INTERRUMPIDO');}
+function toggleSw(el){const w=el.classList.contains('open');document.querySelectorAll('.sw-row.open').forEach(r=>r.classList.remove('open'));if(!w)el.classList.add('open');}
+function actPin(id){const a=agents.find(x=>x.id===id);a.pinned=!a.pinned;render();}
+function actRen(id){const a=agents.find(x=>x.id===id);const n=prompt('Renombrar:',a.name);if(n&&n.trim()){a.name=n.trim();render();}}
+function actStop(id){const a=agents.find(x=>x.id===id);a.status='resting';a.notice=null;a.task='Parado desde Agenda';render();}
+function copyTxt(t){if(navigator.clipboard)navigator.clipboard.writeText(t).catch(()=>{});showToast('COPIADO');}
+function openOv(id){document.getElementById(id).classList.add('open');}
+function closeOv(id){document.getElementById(id).classList.remove('open');}
+
+document.getElementById('mainForm').addEventListener('submit',e=>{e.preventDefault();const i=document.getElementById('mainInput'),v=i.value.trim();if(!v)return;i.value='';sendText(v);});
+document.getElementById('sheetForm').addEventListener('submit',e=>{e.preventDefault();const i=document.getElementById('sheetInput'),v=i.value.trim();if(!v)return;i.value='';sendText(v);});
+document.getElementById('mainInput').addEventListener('input',()=>{energyPulse=Math.min(1.4,energyPulse+0.36);});
+document.querySelectorAll('#clsP .ch').forEach(b=>b.onclick=()=>{document.querySelectorAll('#clsP .ch').forEach(x=>x.classList.remove('on'));b.classList.add('on');});
+document.querySelectorAll('#engP button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#engP button').forEach(x=>x.classList.remove('on'));b.classList.add('on');});
+document.getElementById('rLaunch').onclick=()=>{
+  const name=document.getElementById('rSub').value.trim()||'Nuevo encargo';
+  const txt=document.getElementById('rTxt').value.trim();
+  const model=document.querySelector('#clsP .on')?.dataset.v||'Core';
+  const energy=Number(document.querySelector('#engP .on')?.dataset.l||4);
+  const id=name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+agents.length;
+  agents.push({id,name,status:'working',pinned:false,model,energy,task:txt,messages:[{from:'user',text:txt,time:'Ahora',ticks:'read'}]});
+  closeOv('recOv');morphTo(id);showToast('NUEVA CONCIENCIA ACTIVA');
+};
+let tt;function showToast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2000);}
+
+/* Monumental Swipeable + Tactile Liquid Plasma Orb */
+const canvas=document.getElementById('orbCanvas'),ctx=canvas.getContext('2d');
+function sizeC(){const dpr=Math.min(window.devicePixelRatio||1,2);canvas.width=Math.round(canvas.clientWidth*dpr);canvas.height=Math.round(canvas.clientHeight*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);}
+sizeC();
+canvas.addEventListener('pointerdown',e=>{
+  isDragging=true;swipeStartX=e.clientX;
+  const r=canvas.getBoundingClientRect();
+  dragX=(e.clientX-r.left-r.width*0.5)/120;dragY=(e.clientY-290)/120;dragPull=1.2;energyPulse=Math.max(energyPulse,0.85);
+});
+canvas.addEventListener('pointermove',e=>{
+  if(!isDragging)return;
+  const r=canvas.getBoundingClientRect();
+  dragX=Math.max(-1.6,Math.min(1.6,(e.clientX-r.left-r.width*0.5)/120));
+  dragY=Math.max(-1.4,Math.min(1.4,(e.clientY-290)/120));
+  dragPull=1.35;
+});
+window.addEventListener('pointerup',e=>{
+  if(isDragging){
+    const dx=e.clientX-swipeStartX;
+    if(Math.abs(dx)>68) stepAgent(dx<0?1:-1);
+  }
+  isDragging=false;
+});
+
+function hexToRgb(h){const n=parseInt(h.slice(1),16);return[(n>>16)&255,(n>>8)&255,n&255];}
+let curCols=ORB_PAL.waiting.map(hexToRgb);
+let lt=performance.now();
+function loop(now){
+  const dt=Math.min(0.05,(now-lt)/1000);lt=now;const t=now/1000;
+  if(energyPulse>0)energyPulse=Math.max(0,energyPulse-dt*1.65);
+  if(!isDragging){dragPull*=Math.pow(0.05,dt);dragX*=Math.pow(0.08,dt);dragY*=Math.pow(0.08,dt);}
+  const ag=agents.find(a=>a.id===selectedId)||agents[0];
+  const target=(ORB_PAL[ag.status]||ORB_PAL.working).map(hexToRgb);
+  for(let i=0;i<4;i++)for(let j=0;j<3;j++)curCols[i][j]+=(target[i][j]-curCols[i][j])*Math.min(1,dt*4.2);
+
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  ctx.clearRect(0,0,w,h);
+  const cx=w*0.5+dragX*22,cy=296+dragY*14;
+  const R=138*(1+0.045*Math.sin(t*1.25)+energyPulse*0.065);
+  const rgba=(i,a)=>`rgba(${curCols[i][0]|0},${curCols[i][1]|0},${curCols[i][2]|0},${a})`;
+
+  const halo=ctx.createRadialGradient(cx,cy,R*0.45,cx,cy,R*2.1);
+  halo.addColorStop(0,rgba(0,0.36));halo.addColorStop(0.5,rgba(1,0.14));halo.addColorStop(1,'rgba(2,2,5,0)');
+  ctx.fillStyle=halo;ctx.beginPath();ctx.arc(cx,cy,R*2.1,0,Math.PI*2);ctx.fill();
+
+  ctx.save();
+  ctx.beginPath();
+  const pullAng=Math.atan2(dragY,dragX);
+  for(let i=0;i<=100;i++){
+    const a=(i/100)*Math.PI*2;
+    const rr=R+Math.sin(a*3+t*1.6)*(5+energyPulse*7.5)+Math.cos(a*5-t*2.1)*(2.8+energyPulse*4.5)+Math.max(0,Math.cos(a-pullAng))*dragPull*18;
+    const x=cx+Math.cos(a)*rr,y=cy+Math.sin(a)*rr;
+    i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+  }
+  ctx.closePath();ctx.clip();
+
+  const base=ctx.createRadialGradient(cx-R*0.26,cy-R*0.28,10,cx,cy,R*1.16);
+  base.addColorStop(0,rgba(2,0.96));base.addColorStop(0.55,rgba(0,0.88));base.addColorStop(1,rgba(3,0.98));
+  ctx.fillStyle=base;ctx.fillRect(cx-R*1.5,cy-R*1.5,R*3,R*3);
+
+  ctx.globalCompositeOperation='lighter';
+  for(let k=0;k<7;k++){
+    const ang=t*(0.55+k*0.13)*(k%2?1:-1)+k*1.05+dragPull*0.5;
+    const dist=R*(0.24+0.26*Math.sin(t*0.78+k));
+    const bx=cx+Math.cos(ang)*dist,by=cy+Math.sin(ang*1.2)*dist,br=R*(0.52+0.18*Math.cos(t+k));
+    const g=ctx.createRadialGradient(bx,by,2,bx,by,br);
+    g.addColorStop(0,rgba(k%2?2:0,0.54));g.addColorStop(0.5,rgba(1,0.28));g.addColorStop(1,'transparent');
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(bx,by,br,0,Math.PI*2);ctx.fill();
+  }
+  for(let r=0;r<4;r++){
+    ctx.beginPath();
+    for(let s=0;s<=64;s++){
+      const a=(s/64)*Math.PI*2;
+      const rx=R*(0.46+0.3*Math.sin(a*2+t*1.1+r)),ry=R*(0.28+0.24*Math.cos(a*3-t*0.9+r*1.4));
+      const px=cx+Math.cos(a+t*0.4*(r%2?1:-1))*rx,py=cy+Math.sin(a+t*0.5)*ry;
+      s===0?ctx.moveTo(px,py):ctx.lineTo(px,py);
+    }
+    ctx.strokeStyle=rgba(2,0.22);ctx.lineWidth=14-r*2;ctx.stroke();
+  }
+  const specG=ctx.createRadialGradient(cx-R*0.36,cy-R*0.38,2,cx-R*0.3,cy-R*0.3,R*0.58);
+  specG.addColorStop(0,'rgba(255,255,255,0.7)');specG.addColorStop(0.4,'rgba(255,255,255,0.16)');specG.addColorStop(1,'transparent');
+  ctx.fillStyle=specG;ctx.beginPath();ctx.arc(cx-R*0.3,cy-R*0.3,R*0.58,0,Math.PI*2);ctx.fill();
+  ctx.restore();
+
+  if(ag.status==='waiting'||ag.status==='blocked'){
+    for(let wv=0;wv<2;wv++){
+      const ph=(t*0.62+wv*0.5)%1;
+      ctx.beginPath();ctx.arc(cx,cy,R+ph*56,0,Math.PI*2);
+      ctx.strokeStyle=rgba(0,(1-ph)*0.42);ctx.lineWidth=1.5;ctx.stroke();
+    }
+  }
+  requestAnimationFrame(loop);
+}
+render();
+requestAnimationFrame(loop);
+window.AGENT_CHAT_ADAPTER.applyUsageToDOM();
+</script>
+</body>
+</html>

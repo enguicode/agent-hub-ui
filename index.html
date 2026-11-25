@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agent Hub UI · Catálogo Completo (33 Propuestas)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #07080d;
+    --panel: #10121b;
+    --card: #151824;
+    --border: rgba(255, 255, 255, 0.11);
+    --text: #f4f5fa;
+    --sub: #949bb0;
+    --accent: #ffb84d;
+    --mint: #3ff0c4;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Space Grotesk', system-ui, sans-serif;
+    overflow: hidden;
+  }
+  .mono {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    text-transform: uppercase;
+    letter-spacing: 0.11em;
+    font-size: 9.5px;
+  }
+  .app {
+    height: 100vh;
+    display: grid;
+    grid-template-columns: 370px 1fr;
+    overflow: hidden;
+  }
+  @media (max-width: 860px) {
+    html, body { overflow: auto; height: auto; }
+    .app { height: auto; grid-template-columns: 1fr; overflow: visible; }
+  }
+
+  /* Left Catalog Sidebar */
+  .sidebar {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid var(--border);
+    background: var(--panel);
+    overflow: hidden;
+  }
+  .sb-top {
+    padding: 16px 16px 12px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  .sb-top h1 { font-size: 19px; line-height: 1.15; }
+  .sb-top p { font-size: 12px; color: var(--sub); line-height: 1.38; }
+
+  .filter-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .f-btn {
+    padding: 5px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--sub);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 8.5px;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+  }
+  .f-btn.active {
+    background: var(--text);
+    color: #07080d;
+    border-color: var(--text);
+    font-weight: 600;
+  }
+
+  .list-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px 12px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+  }
+  .group-head {
+    color: var(--accent);
+    font-size: 8.5px;
+    margin: 10px 0 3px 4px;
+    display: flex;
+    justify-content: space-between;
+  }
+  .group-head:first-child { margin-top: 2px; }
+
+  .item-btn {
+    text-align: left;
+    padding: 10px 11px;
+    border-radius: 13px;
+    background: rgba(255, 255, 255, 0.025);
+    border: 1px solid transparent;
+    color: var(--text);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    transition: background 0.16s, border-color 0.16s;
+  }
+  .item-btn:hover { background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.14); }
+  .item-btn.active {
+    background: rgba(255, 255, 255, 0.09);
+    border-color: var(--swatch, var(--mint));
+    box-shadow: inset 3px 0 0 var(--swatch, var(--mint));
+  }
+  .it-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .it-name { font-size: 13.5px; font-weight: 600; display: flex; align-items: center; gap: 7px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+  .it-tag { font-size: 8px; color: var(--sub); }
+  .it-desc { font-size: 11px; color: var(--sub); line-height: 1.3; }
+
+  /* Right Preview Stage */
+  .stage {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 14px 20px 18px;
+    background: radial-gradient(ellipse 80% 60% at 50% 25%, #121526 0%, #07080d 72%);
+    overflow: hidden;
+  }
+  .stage-bar {
+    width: 100%;
+    max-width: 620px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+    flex-shrink: 0;
+  }
+  .st-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .st-title { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .st-controls { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .ctrl-btn {
+    padding: 6px 10px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .ctrl-btn:hover { border-color: rgba(255, 255, 255, 0.32); }
+
+  .frame-viewport {
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: auto;
+  }
+  .frame-scaler {
+    width: 412px;
+    height: 915px;
+    transform-origin: center center;
+    flex-shrink: 0;
+  }
+  .preview-frame {
+    width: 412px;
+    height: 915px;
+    border: none;
+    border-radius: 42px;
+    background: #000;
+    box-shadow: 0 32px 90px rgba(0, 0, 0, 0.78);
+    display: block;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="sb-top">
+      <div>
+        <div class="mono" style="color:var(--mint)">AGENT HUB UI · CATÁLOGO COMPLETO</div>
+        <h1>Las 33 propuestas UI</h1>
+      </div>
+      <p>Datos centralizados en <strong>mock-data.js</strong> (formato API real). Usa <strong>← →</strong> para navegar.</p>
+      <div class="filter-pills" id="filterPills">
+        <button class="f-btn active" data-g="all">TODAS (33)</button>
+        <button class="f-btn" data-g="fav26">★ 26+</button>
+        <button class="f-btn" data-g="orbs">ORBES IA</button>
+        <button class="f-btn" data-g="noorb">SIN ESFERA</button>
+        <button class="f-btn" data-g="styles">ESTILOS</button>
+        <button class="f-btn" data-g="sede">SEDE 01–15</button>
+      </div>
+    </div>
+    <div class="list-scroll" id="listScroll"></div>
+  </aside>
+
+  <main class="stage">
+    <div class="stage-bar">
+      <div class="st-left">
+        <span class="mono" style="color:var(--mint)" id="counter">1 / 33</span>
+        <span class="st-title" id="activeTitle">26A · Presencia con Satélites Vivos</span>
+      </div>
+      <div class="st-controls">
+        <button class="ctrl-btn" onclick="step(-1)">◀ ANT</button>
+        <button class="ctrl-btn" onclick="step(1)">SIG ▶</button>
+        <button class="ctrl-btn" id="fitBtn" onclick="toggleFit()">AJUSTAR</button>
+        <a class="ctrl-btn" id="openDirect" href="26a-presence-satellites.html" target="_blank">ABRIR ↗</a>
+      </div>
+    </div>
+    <div class="frame-viewport" id="viewport">
+      <div class="frame-scaler" id="scaler">
+        <iframe class="preview-frame" id="frame" src="26a-presence-satellites.html" title="Vista previa Agent Hub"></iframe>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+const CATALOG = [
+  // ★ Evoluciones de la 26
+  { g:'fav26', group:'★ EVOLUCIONES DE LA 26 (PRESENCIA VIVA)', file:'26a-presence-satellites.html', name:'26A · Satélites Vivos', tag:'GOTAS', color:'#ffb84d', desc:'Orbe táctil de plasma líquido + demás agentes como mini-gotas orbitales y fotos flotantes.' },
+  { g:'fav26', group:'★ GENERADOR DE ENTES + EVOLUCIONES 26', file:'26b-presence-split-halo.html', name:'26B · Presencia Dual', tag:'FARO+CHAT', color:'#3ff0c4', desc:'Faro superior «2 TE NECESITAN ⇄» + hilo translúcido abierto bajo el orbe.' },
+  { g:'fav26', group:'★ GENERADOR DE ENTES + EVOLUCIONES 26', file:'26c-presence-minimal-zen.html', name:'26C · Presencia Pura (Zen)', tag:'SWIPE', color:'#a8b2ff', desc:'Sin barra de pestañas: desliza sobre el orbe o usa los puntos de estado.' },
+  { g:'fav26', group:'★ GENERADOR DE ENTES + EVOLUCIONES 26', file:'26-liquid-aurora-orb.html', name:'26 · Orbe de Plasma Líquido', tag:'ORIGINAL', color:'#ff9e42', desc:'La original de presencia viva a pantalla completa con respuestas rápidas.' },
+
+  // Orbes vivos de conciencia IA
+  { g:'orbs', group:'ORBES VIVOS DE CONCIENCIA IA (27–30)', file:'27-mercury-ferrofluid.html', name:'27 · Ferrofluido (Mercurio)', tag:'METAL', color:'#c4c4be', desc:'Escultura de metal líquido oscuro sobre estudio claro reactiva al dedo/ratón.' },
+  { g:'orbs', group:'ORBES VIVOS DE CONCIENCIA IA (27–30)', file:'28-council-of-orbs.html', name:'28 · Consejo de Conciencias', tag:'MULTI-ORBE', color:'#34ebb8', desc:'Cada agente es su propio orbe vivo flotando y respirando en el espacio.' },
+  { g:'orbs', group:'ORBES VIVOS DE CONCIENCIA IA (27–30)', file:'29-iris-consciousness.html', name:'29 · Iris Sintético de Seda', tag:'24 ONDAS', color:'#ffc247', desc:'Ojo de 24 filamentos de seda luminosa que se dilata con cada tecla.' },
+  { g:'orbs', group:'ORBES VIVOS DE CONCIENCIA IA (27–30)', file:'30-daylight-cloud-orb.html', name:'30 · Nube Viva (Acuarela)', tag:'DIURNO', color:'#3b82f6', desc:'Orbe acuarela etéreo de nubes sobre fondo blanco luminoso.' },
+
+  // Paradigmas sin esfera
+  { g:'noorb', group:'PARADIGMAS SIN ESFERA (21–25)', file:'21-tinder-inbox.html', name:'21 · Bandeja de Decisiones', tag:'TRIAJE', color:'#f5a623', desc:'Tarjetón gigante de decisión a pantalla completa con fotos y 1 toque.' },
+  { g:'noorb', group:'PARADIGMAS SIN ESFERA (21–25)', file:'22-live-floorplan.html', name:'22 · Planta Arquitectónica', tag:'PLANO', color:'#2ee6a6', desc:'Plano real de la agentes con salas iluminadas según urgencia.' },
+  { g:'noorb', group:'PARADIGMAS SIN ESFERA (21–25)', file:'23-messenger-hub.html', name:'23 · Mensajería Nativa', tag:'INBOX', color:'#5b6cff', desc:'Anillos tipo historias, respuestas inline y chat a pantalla completa.' },
+  { g:'noorb', group:'PARADIGMAS SIN ESFERA (21–25)', file:'24-bento-widgets.html', name:'24 · Mosaico Bento', tag:'WIDGETS', color:'#e11d48', desc:'Widgets asimétricos claro/oscuro donde el tamaño marca la urgencia.' },
+  { g:'noorb', group:'PARADIGMAS SIN ESFERA (21–25)', file:'25-timeline-river.html', name:'25 · Río de Actividad', tag:'TIMELINE', color:'#ffd166', desc:'Flujo cronológico único sobre riel luminoso en verde petróleo.' },
+
+  // Universos de color y material
+  { g:'styles', group:'UNIVERSOS DE COLOR Y MATERIAL (16–20)', file:'16-paper-atelier.html', name:'16 · Papel y Tinta', tag:'CLARO', color:'#d9a45b', desc:'Papel algodón crema, grabado en tinta negra y serif editorial Fraunces.' },
+  { g:'styles', group:'UNIVERSOS DE COLOR Y MATERIAL (16–20)', file:'17-hardware-teenage.html', name:'17 · Consola Industrial', tag:'RAMS/TE', color:'#ff4d00', desc:'Chasis aluminio mate, teclas 3D con LED, naranja señal y doble OLED.' },
+  { g:'styles', group:'UNIVERSOS DE COLOR Y MATERIAL (16–20)', file:'18-obsidian-gold.html', name:'18 · Obsidiana y Latón', tag:'ORO', color:'#d8b268', desc:'Carbón puro, esfera armilar de polvo dorado y serif de alta relojería.' },
+  { g:'styles', group:'UNIVERSOS DE COLOR Y MATERIAL (16–20)', file:'19-cyber-phosphor.html', name:'19 · Terminal Fósforo CRT', tag:'UNIX', color:'#2dff88', desc:'Monitor fósforo verde/ámbar, scanlines, [F1–F4] y barras ASCII.' },
+  { g:'styles', group:'UNIVERSOS DE COLOR Y MATERIAL (16–20)', file:'20-nordic-ceramic.html', name:'20 · Cerámica Nórdica', tag:'COBALTO', color:'#2563eb', desc:'Blanco porcelana diurno, escultura azul Klein y tarjetas limpias.' },
+
+  // Sede Violeta: lenguajes y variaciones (01–15)
+  { g:'sede', group:'SEDE VIOLETA · LENGUAJES (11–15)', file:'11-editorial-magazine.html', name:'11 · Editorial Suizo', tag:'0 PX', color:'#a29bd6', desc:'Esquinas rectas 0 px, portada con esfera recortada y tabla fina.' },
+  { g:'sede', group:'SEDE VIOLETA · LENGUAJES (11–15)', file:'12-spatial-vision.html', name:'12 · Espacio Líquido', tag:'VISION', color:'#a29bd6', desc:'Burbujas de cristal flotando en el vacío y ventana suelta abajo.' },
+  { g:'sede', group:'SEDE VIOLETA · LENGUAJES (11–15)', file:'13-tactical-blueprint.html', name:'13 · Plano Técnico HUD', tag:'CAD', color:'#a29bd6', desc:'Rejilla milimetrada, esquinas a 45°, botón hexagonal y log táctico.' },
+  { g:'sede', group:'SEDE VIOLETA · LENGUAJES (11–15)', file:'14-kanban-lanes.html', name:'14 · Carriles de Flujo', tag:'3 COLS', color:'#a29bd6', desc:'Esfera panorámica tipo Saturno + 3 columnas verticales expandibles.' },
+  { g:'sede', group:'SEDE VIOLETA · LENGUAJES (11–15)', file:'15-focus-fullchat.html', name:'15 · Chat Protagonista', tag:'70% CHAT', color:'#a29bd6', desc:'Cielo abierto con esfera arriba y chat a sangre con chips rápidos.' },
+
+  { g:'sede', group:'SEDE VIOLETA · ÓPTICA 3D (06–10)', file:'06-orbital-chrono.html', name:'06 · Cronógrafo Orbital', tag:'BISEL', color:'#7c6bff', desc:'Bisel graduado 360° con retícula magnética y columna de medallones.' },
+  { g:'sede', group:'SEDE VIOLETA · ÓPTICA 3D (06–10)', file:'07-horizon-eclipse.html', name:'07 · Eclipse de Horizonte', tag:'ECLIPSE', color:'#7c6bff', desc:'Línea de horizonte luminosa con 2 prismas urgentes flotando a caballo.' },
+  { g:'sede', group:'SEDE VIOLETA · ÓPTICA 3D (06–10)', file:'08-neural-constellation.html', name:'08 · Constelación Sináptica', tag:'ENLACES', color:'#7c6bff', desc:'Conductos curvos con paquetes de luz vivos; permiso repara el enlace.' },
+  { g:'sede', group:'SEDE VIOLETA · ÓPTICA 3D (06–10)', file:'09-monolith-focus.html', name:'09 · Monolito de Atención', tag:'ÍNDICE', color:'#7c6bff', desc:'Esfera descentrada con inclinación cinética e índice 01–05 a la izquierda.' },
+  { g:'sede', group:'SEDE VIOLETA · ÓPTICA 3D (06–10)', file:'10-prism-theatre.html', name:'10 · Teatro de Prismas', tag:'PILA 3D', color:'#7c6bff', desc:'Órbita 3D profunda y cartas de chat apiladas barajables.' },
+
+  { g:'sede', group:'SEDE VIOLETA · TANDA INICIAL (01–05)', file:'01-gravity-orbit.html', name:'01 · Órbita de Gravedad', tag:'PERIHELIO', color:'#5ff2c8', desc:'El urgente se ancla en perihelio con haz vertical hacia el chat.' },
+  { g:'sede', group:'SEDE VIOLETA · TANDA INICIAL (01–05)', file:'02-layered-observatory.html', name:'02 · Observatorio en Capas', tag:'Z-DECK', color:'#5ff2c8', desc:'Compresión por paralaje de la esfera al subir Agenda o Chat.' },
+  { g:'sede', group:'SEDE VIOLETA · TANDA INICIAL (01–05)', file:'03-beacon-dispatch.html', name:'03 · Faro y Despacho', tag:'BARRIDO', color:'#5ff2c8', desc:'Carrusel de despacho urgente con pulso de lanzamiento al responder.' },
+  { g:'sede', group:'SEDE VIOLETA · TANDA INICIAL (01–05)', file:'04-telemetry-rings.html', name:'04 · Anillos de Telemetría', tag:'ARCOS', color:'#5ff2c8', desc:'Uso en arcos alrededor de la esfera y 3 acordeones táctiles.' },
+  { g:'sede', group:'SEDE VIOLETA · TANDA INICIAL (01–05)', file:'05-command-matrix.html', name:'05 · Cuarto de Mando 2×2', tag:'MATRIZ', color:'#5ff2c8', desc:'Matriz cristalina 2×2 con aislamiento orbital ◎ y chat amplio.' }
+];
+
+let activeFile = CATALOG[0].file;
+let activeFilter = 'all';
+let autoFit = true;
+
+function filteredList() {
+  return activeFilter === 'all' ? CATALOG : CATALOG.filter(x => x.g === activeFilter);
+}
+
+function renderList() {
+  const list = filteredList();
+  const scroll = document.getElementById('listScroll');
+  let html = '';
+  let lastGroup = '';
+  for (const item of list) {
+    if (item.group !== lastGroup) {
+      lastGroup = item.group;
+      html += `<div class="mono group-head"><span>${item.group}</span></div>`;
+    }
+    html += `<button class="item-btn ${item.file === activeFile ? 'active' : ''}" style="--swatch:${item.color}" data-file="${item.file}" onclick="selectFile('${item.file}')">
+      <div class="it-row">
+        <span class="it-name"><i class="dot" style="background:${item.color}"></i>${item.name}</span>
+        <span class="mono it-tag">${item.tag}</span>
+      </div>
+      <div class="it-desc">${item.desc}</div>
+    </button>`;
+  }
+  scroll.innerHTML = html;
+
+  const idxAll = CATALOG.findIndex(x => x.file === activeFile);
+  const cur = CATALOG[idxAll] || CATALOG[0];
+  document.getElementById('counter').textContent = `${idxAll + 1} / ${CATALOG.length}`;
+  document.getElementById('activeTitle').textContent = cur.name;
+  document.getElementById('openDirect').href = cur.file;
+}
+
+function selectFile(file) {
+  activeFile = file;
+  document.getElementById('frame').src = file;
+  renderList();
+  const btn = document.querySelector(`.item-btn[data-file="${file}"]`);
+  if (btn) btn.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+function step(dir) {
+  const list = filteredList();
+  const idx = list.findIndex(x => x.file === activeFile);
+  const next = list[((idx < 0 ? 0 : idx) + dir + list.length) % list.length];
+  selectFile(next.file);
+}
+
+function applyScale() {
+  const vp = document.getElementById('viewport');
+  const sc = document.getElementById('scaler');
+  if (!autoFit || window.innerWidth <= 860) {
+    sc.style.transform = 'none';
+    sc.style.margin = '0';
+    return;
+  }
+  const availH = vp.clientHeight - 8;
+  const availW = vp.clientWidth - 8;
+  const scale = Math.min(1, availH / 915, availW / 412);
+  sc.style.transform = `scale(${scale.toFixed(4)})`;
+}
+
+function toggleFit() {
+  autoFit = !autoFit;
+  document.getElementById('fitBtn').textContent = autoFit ? 'AJUSTAR' : '100%';
+  applyScale();
+}
+
+document.querySelectorAll('#filterPills .f-btn').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('#filterPills .f-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    activeFilter = btn.dataset.g;
+    const list = filteredList();
+    if (!list.some(x => x.file === activeFile) && list.length) {
+      selectFile(list[0].file);
+    } else {
+      renderList();
+    }
+  };
+});
+
+window.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); step(1); }
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); step(-1); }
+});
+window.addEventListener('resize', applyScale);
+
+renderList();
+applyScale();
+</script>
+</body>
+</html>

@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Agent Hub — 02 · Observatorio en Capas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-deep: #05040f;
+    --bg-glow: #1c1245;
+    --text-primary: #ece9ff;
+    --text-secondary: #a29bd6;
+    --st-working: #5ff2c8;
+    --st-waiting: #ffc960;
+    --st-blocked: #ff6b8a;
+    --st-resting: #8c86b8;
+    --tick-blue: #64b5ff;
+    --glass: rgba(16, 12, 42, 0.64);
+    --glass-border: rgba(182, 168, 255, 0.17);
+    --glass-border-hi: rgba(236, 233, 255, 0.28);
+    --font-sans: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    min-height: 100%;
+    background: #03020a;
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px 0;
+  }
+  .phone-shell {
+    position: relative;
+    width: 412px;
+    height: 915px;
+    flex-shrink: 0;
+    background: radial-gradient(ellipse 115% 58% at 50% 20%, #1c1245 0%, #0d0824 48%, #05040f 100%);
+    overflow: hidden;
+    border-radius: 34px;
+    border: 1px solid rgba(162, 155, 214, 0.18);
+    box-shadow: 0 32px 90px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(236, 233, 255, 0.12);
+    display: flex;
+    flex-direction: column;
+  }
+  @media (max-width: 440px) {
+    html, body { height: 100%; padding: 0; overflow: hidden; }
+    .phone-shell { width: 100vw; height: 100dvh; border-radius: 0; border: none; }
+  }
+  .mono {
+    font-family: var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    font-size: 10px;
+  }
+
+  /* Parallax Dome Layer */
+  .dome-layer {
+    position: relative;
+    height: 365px;
+    flex-shrink: 0;
+    transition: height 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .phone-shell.condensed .dome-layer {
+    height: 76px;
+  }
+  #orbitalCanvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .corner-telemetry {
+    position: absolute;
+    top: 14px;
+    left: 16px;
+    right: 16px;
+    z-index: 12;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    pointer-events: none;
+  }
+  .tel-box {
+    pointer-events: auto;
+    padding: 5px 9px;
+    border-radius: 10px;
+    background: rgba(9, 7, 26, 0.56);
+    border: 1px solid var(--glass-border);
+    backdrop-filter: blur(10px);
+    cursor: pointer;
+  }
+  .tel-val { font-size: 11px; font-weight: 600; color: var(--text-primary); }
+  .tel-sub { font-size: 8px; color: var(--text-secondary); margin-top: 1px; }
+
+  .reception-btn {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    border: 1px solid rgba(236, 233, 255, 0.36);
+    background: radial-gradient(circle at 30% 25%, rgba(236, 233, 255, 0.24), rgba(28, 18, 69, 0.46) 66%, rgba(5, 4, 15, 0.6));
+    backdrop-filter: blur(10px);
+    color: var(--text-primary);
+    font-size: 27px;
+    font-weight: 300;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    z-index: 10;
+    box-shadow: 0 0 28px rgba(124, 107, 255, 0.36);
+    transition: all 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .phone-shell.condensed .reception-btn {
+    width: 36px;
+    height: 36px;
+    font-size: 20px;
+    top: 52%;
+  }
+
+  /* Mini-nucleus alert pips when condensed */
+  .mini-alerts {
+    position: absolute;
+    left: 50%;
+    top: 52%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    align-items: center;
+    gap: 54px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    z-index: 9;
+  }
+  .phone-shell.condensed .mini-alerts { opacity: 1; }
+  .mini-pip {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--c);
+    box-shadow: 0 0 12px var(--c);
+    animation: pulsePip 1.6s infinite;
+  }
+  @keyframes pulsePip {
+    0%, 100% { transform: scale(1); opacity: 0.95; }
+    50% { transform: scale(1.45); opacity: 0.45; }
+  }
+
+  /* Z-Deck Middle Sliding Glass Plane */
+  .z-deck {
+    position: relative;
+    z-index: 14;
+    flex: 1;
+    min-height: 0;
+    margin: 0 10px;
+    border-radius: 24px 24px 16px 16px;
+    background: linear-gradient(180deg, rgba(20, 15, 50, 0.76), rgba(11, 8, 30, 0.84));
+    border: 1px solid var(--glass-border-hi);
+    backdrop-filter: blur(20px);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.38);
+  }
+  .deck-handle-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px 6px;
+    cursor: pointer;
+  }
+  .grab-pill {
+    width: 40px;
+    height: 4px;
+    border-radius: 99px;
+    background: rgba(236, 233, 255, 0.28);
+    margin: 0 auto;
+  }
+  .parallax-btn {
+    border: 1px solid var(--glass-border);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text-secondary);
+    border-radius: 999px;
+    padding: 3px 8px;
+    font-size: 8.5px;
+    cursor: pointer;
+  }
+  .parallax-btn:hover { color: var(--text-primary); border-color: var(--glass-border-hi); }
+
+  .segmented-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+    padding: 0 10px 8px;
+  }
+  .seg-tab {
+    padding: 6px 4px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    background: rgba(5, 4, 15, 0.38);
+    color: var(--text-secondary);
+    cursor: pointer;
+    font-size: 9px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+  }
+  .seg-tab.active {
+    background: rgba(124, 107, 255, 0.22);
+    border-color: rgba(162, 155, 214, 0.36);
+    color: var(--text-primary);
+  }
+  .tab-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--st-waiting);
+    box-shadow: 0 0 6px var(--st-waiting);
+  }
+
+  .deck-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0 10px 10px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(162, 155, 214, 0.24) transparent;
+  }
+
+  /* Agent Row Cards */
+  .agent-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 10px;
+    margin-bottom: 7px;
+    border-radius: 14px;
+    background: rgba(10, 8, 28, 0.56);
+    border: 1px solid var(--glass-border);
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+  }
+  .agent-item.urgent {
+    background: color-mix(in srgb, var(--accent) 9%, rgba(12, 9, 32, 0.72));
+    border-color: color-mix(in srgb, var(--accent) 36%, transparent);
+  }
+  .agent-item.selected {
+    border-color: var(--accent);
+    box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 18%, transparent);
+  }
+  .agent-main { flex: 1; min-width: 0; }
+  .agent-row-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .agent-name {
+    font-size: 13px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .agent-status-pill {
+    font-size: 8px;
+    padding: 2px 6px;
+    border-radius: 99px;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+    flex-shrink: 0;
+  }
+  .agent-task {
+    font-size: 11px;
+    color: var(--text-secondary);
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .agent-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 5px;
+  }
+  .energy-bars { display: inline-flex; gap: 2px; }
+  .energy-bars i {
+    display: block; width: 5px; height: 6px; border-radius: 1.5px;
+    background: rgba(162, 155, 214, 0.2);
+  }
+
+  /* Agenda inline swipe rows */
+  .agenda-group-title {
+    color: var(--text-secondary);
+    font-size: 8.5px;
+    margin: 7px 0 4px 2px;
+  }
+  .swipe-wrap {
+    position: relative;
+    overflow: hidden;
+    border-radius: 13px;
+    margin-bottom: 6px;
+  }
+  .swipe-actions {
+    position: absolute;
+    inset: 0 0 0 auto;
+    display: flex;
+    z-index: 1;
+  }
+  .sw-btn {
+    border: none;
+    padding: 0 10px;
+    font-family: var(--font-mono);
+    font-size: 8px;
+    letter-spacing: 0.08em;
+    color: #ece9ff;
+    cursor: pointer;
+  }
+  .sw-btn.pin { background: rgba(124, 107, 255, 0.78); }
+  .sw-btn.ren { background: rgba(255, 201, 96, 0.72); color: #05040f; }
+  .sw-btn.stp { background: rgba(255, 107, 138, 0.8); }
+  .swipe-card {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 8px 10px;
+    background: rgba(15, 11, 38, 0.96);
+    border: 1px solid var(--glass-border);
+    border-radius: 13px;
+    transition: transform 0.22s ease;
+    cursor: pointer;
+  }
+  .swipe-card.open { transform: translateX(-176px); }
+
+  /* Docked Peekable Bottom Chat Sheet */
+  .chat-dock {
+    position: relative;
+    z-index: 20;
+    margin: 8px 10px 10px;
+    height: 232px;
+    flex-shrink: 0;
+    border-radius: 22px;
+    background: linear-gradient(180deg, rgba(24, 17, 60, 0.92), rgba(10, 8, 26, 0.96));
+    border: 1px solid var(--glass-border-hi);
+    backdrop-filter: blur(22px);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transition: height 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    box-shadow: 0 -10px 32px rgba(0, 0, 0, 0.5);
+  }
+  .phone-shell.chat-expanded .dome-layer { height: 76px; }
+  .phone-shell.chat-expanded .z-deck { flex: 0 0 0; height: 0; opacity: 0; margin: 0 10px; border: 0; pointer-events: none; }
+  .phone-shell.chat-expanded .chat-dock { height: calc(100% - 94px); }
+
+  .chat-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 12px 8px;
+    border-bottom: 1px solid rgba(162, 155, 214, 0.14);
+    gap: 8px;
+  }
+  .chat-head-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .chat-title { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chat-head-btns { display: flex; align-items: center; gap: 5px; }
+  .mini-btn {
+    height: 25px;
+    padding: 0 8px;
+    border-radius: 8px;
+    border: 1px solid var(--glass-border);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+    font-size: 9px;
+    cursor: pointer;
+  }
+  .mini-btn.danger { color: var(--st-blocked); border-color: rgba(255, 107, 138, 0.45); background: rgba(255, 107, 138, 0.1); }
+
+  .chat-feed {
+    flex: 1;
+    overflow-y: auto;
+    padding: 9px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .notice-banner {
+    padding: 8px 10px;
+    border-radius: 12px;
+    border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+    background: color-mix(in srgb, var(--accent) 11%, rgba(10, 8, 28, 0.72));
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  .msg {
+    max-width: 88%;
+    padding: 7px 10px;
+    border-radius: 13px;
+    font-size: 12px;
+    line-height: 1.36;
+  }
+  .msg.agent { align-self: flex-start; background: rgba(162, 155, 214, 0.11); border: 1px solid rgba(162, 155, 214, 0.15); }
+  .msg.user { align-self: flex-end; background: rgba(108, 92, 231, 0.28); border: 1px solid rgba(154, 140, 255, 0.34); }
+  .msg.queued { border-style: dashed; border-color: rgba(255, 201, 96, 0.5); background: rgba(255, 201, 96, 0.09); }
+  .msg-meta {
+    display: flex; justify-content: flex-end; align-items: center; gap: 6px;
+    margin-top: 3px; font-family: var(--font-mono); font-size: 8px; color: var(--text-secondary);
+  }
+  .copy-link { background: none; border: none; color: inherit; font: inherit; cursor: pointer; }
+  .ticks.read { color: var(--tick-blue); }
+  .album-row { display: flex; gap: 6px; margin-top: 5px; }
+  .album-card {
+    width: 64px; height: 42px; border-radius: 7px; overflow: hidden;
+    border: 1px solid rgba(236, 233, 255, 0.22); position: relative; cursor: pointer;
+  }
+  .album-card span {
+    position: absolute; bottom: 2px; left: 4px; font-family: var(--font-mono); font-size: 6.5px; color: #ece9ff;
+  }
+
+  .chat-form {
+    padding: 7px 9px 9px;
+    border-top: 1px solid rgba(162, 155, 214, 0.13);
+    display: flex;
+    gap: 6px;
+  }
+  .chat-input {
+    flex: 1; height: 34px; border-radius: 11px;
+    border: 1px solid var(--glass-border);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text-primary); padding: 0 10px;
+    font-family: var(--font-sans); font-size: 12.2px; outline: none;
+  }
+  .send-btn {
+    height: 34px; padding: 0 12px; border-radius: 11px;
+    border: 1px solid rgba(236, 233, 255, 0.24);
+    background: linear-gradient(135deg, rgba(124, 107, 255, 0.55), rgba(95, 242, 200, 0.25));
+    color: var(--text-primary); font-family: var(--font-mono); font-size: 9.5px; cursor: pointer;
+  }
+
+  /* Reception Overlay */
+  .overlay {
+    position: absolute; inset: 0; z-index: 50;
+    background: rgba(5, 4, 15, 0.78); backdrop-filter: blur(14px);
+    display: none; flex-direction: column; justify-content: flex-end; padding: 12px;
+  }
+  .overlay.open { display: flex; }
+  .modal-card {
+    background: linear-gradient(180deg, rgba(24, 17, 62, 0.96), rgba(10, 8, 28, 0.98));
+    border: 1px solid var(--glass-border-hi); border-radius: 24px; padding: 16px;
+    max-height: 86%; overflow-y: auto; display: flex; flex-direction: column; gap: 11px;
+  }
+  .field-label { display: block; color: var(--text-secondary); font-size: 9px; margin-bottom: 4px; }
+  .field-input, .field-ta {
+    width: 100%; border-radius: 11px; border: 1px solid var(--glass-border);
+    background: rgba(5, 4, 15, 0.55); color: var(--text-primary);
+    padding: 8px 10px; font-family: var(--font-sans); font-size: 12.5px; outline: none;
+  }
+  .field-ta { min-height: 62px; resize: none; }
+  .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    padding: 5px 9px; border-radius: 9px; border: 1px solid var(--glass-border);
+    background: rgba(255, 255, 255, 0.03); color: var(--text-secondary);
+    font-family: var(--font-mono); font-size: 9px; cursor: pointer;
+  }
+  .chip.on { border-color: var(--st-working); color: var(--text-primary); background: rgba(95, 242, 200, 0.14); }
+  .energy-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+  .e-step {
+    padding: 6px 2px; border-radius: 9px; border: 1px solid var(--glass-border);
+    background: rgba(255, 255, 255, 0.03); color: var(--text-secondary);
+    font-family: var(--font-mono); font-size: 8px; text-align: center; cursor: pointer;
+  }
+  .e-step.on { border-color: var(--st-waiting); background: rgba(255, 201, 96, 0.16); color: var(--text-primary); }
+  .primary-cta {
+    padding: 11px; border-radius: 13px; border: 1px solid rgba(95, 242, 200, 0.45);
+    background: linear-gradient(135deg, rgba(124, 107, 255, 0.52), rgba(95, 242, 200, 0.26));
+    color: var(--text-primary); font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.14em; cursor: pointer;
+  }
+  .toast {
+    position: absolute; top: 54px; left: 50%; transform: translateX(-50%);
+    z-index: 65; padding: 6px 12px; border-radius: 999px;
+    background: rgba(20, 15, 52, 0.95); border: 1px solid var(--st-working);
+    font-family: var(--font-mono); font-size: 9px; opacity: 0; pointer-events: none; transition: opacity 0.2s;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="phone-shell" id="shell">
+  <div class="toast mono" id="toast"></div>
+
+  <!-- Layer 1: Full-bleed Sphere & Corner Uso Telemetry -->
+  <section class="dome-layer">
+    <div class="corner-telemetry">
+      <div class="tel-box" onclick="showToast('VENTANA 5H: 38% · REINICIO A LAS 19:20')">
+        <div class="mono tel-val">5H · 38%</div>
+        <div class="mono tel-sub">REINICIO 19:20</div>
+      </div>
+      <div class="tel-box" style="text-align:right" onclick="showToast('VENTANA SEMANAL: 61% · REINICIO LUN 09:00')">
+        <div class="mono tel-val">SEM · 61%</div>
+        <div class="mono tel-sub">LUN 09:00</div>
+      </div>
+    </div>
+    <canvas id="orbitalCanvas"></canvas>
+    <div class="mini-alerts">
+      <span class="mini-pip" style="--c:#ffc960" title="Agente esperando respuesta"></span>
+      <span class="mini-pip" style="--c:#ff6b8a" title="Agente esperando permiso"></span>
+    </div>
+    <button class="reception-btn" id="openRec" aria-label="Nuevo encargo">+</button>
+  </section>
+
+  <!-- Layer 2: Sliding Z-Deck Glass Card (Activos / Descanso / Agenda) -->
+  <section class="z-deck">
+    <div class="deck-handle-bar" onclick="toggleCondense()">
+      <span class="mono" style="font-size:8.5px;color:var(--text-secondary)">AGENT HUB · 02</span>
+      <div class="grab-pill"></div>
+      <button class="mono parallax-btn" type="button" id="condenseLabel">EXPANDIR ▲</button>
+    </div>
+    <div class="segmented-tabs">
+      <button class="mono seg-tab active" data-tab="active">ACTIVOS <span class="tab-dot"></span></button>
+      <button class="mono seg-tab" data-tab="resting">DESCANSO · 2</button>
+      <button class="mono seg-tab" data-tab="agenda">AGENDA · 7</button>
+    </div>
+    <div class="deck-scroll" id="deckContent"></div>
+  </section>
+
+  <!-- Layer 3: Docked Peekable Chat Sheet -->
+  <section class="chat-dock">
+    <div class="chat-head">
+      <div class="chat-head-left" id="chatHeadLeft"></div>
+      <div class="chat-head-btns" id="chatHeadBtns"></div>
+    </div>
+    <div class="chat-feed" id="chatFeed"></div>
+    <form class="chat-form" id="chatForm">
+      <input class="chat-input" id="chatInput" placeholder="Responder al agente…" autocomplete="off">
+      <button class="send-btn" type="submit">ENVIAR</button>
+    </form>
+  </section>
+
+  <!-- Reception Modal -->
+  <div class="overlay" id="recOverlay">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div class="mono" style="color:var(--st-working);font-size:9px">RECEPCIÓN · NUEVO ENCARGO</div>
+          <div style="font-size:16px;font-weight:600">Asignar misión en servidor</div>
+        </div>
+        <button class="mini-btn" onclick="closeRec()">✕</button>
+      </div>
+      <div>
+        <label class="mono field-label">ASUNTO DEL PROYECTO</label>
+        <input class="field-input" id="recSubject" value="Auditar colas de impresión">
+      </div>
+      <div>
+        <label class="mono field-label">ENCARGO</label>
+        <textarea class="field-ta" id="recBody">Medir latencia p95 en los endpoints principales y generar informe breve.</textarea>
+      </div>
+      <div>
+        <label class="mono field-label">FOTOS Y EQUIPO (HABILIDADES)</label>
+        <div class="chip-row">
+          <button type="button" class="chip on" onclick="this.classList.toggle('on')">📷 foto-error.jpg</button>
+          <button type="button" class="chip on" onclick="this.classList.toggle('on')">SERVIDOR</button>
+          <button type="button" class="chip" onclick="this.classList.toggle('on')">GIT</button>
+          <button type="button" class="chip" onclick="this.classList.toggle('on')">BACKEND</button>
+          <button type="button" class="chip" onclick="this.classList.toggle('on')">VISIÓN</button>
+        </div>
+      </div>
+      <div>
+        <label class="mono field-label">CLASE</label>
+        <div class="chip-row" id="classPick">
+          <button type="button" class="chip" data-v="Apex">APEX</button>
+          <button type="button" class="chip on" data-v="Core">CORE</button>
+          <button type="button" class="chip" data-v="Pulse">PULSE</button>
+          <button type="button" class="chip" data-v="Spark">SPARK</button>
+        </div>
+      </div>
+      <div>
+        <label class="mono field-label">ENERGÍA (5 NIVELES)</label>
+        <div class="energy-grid" id="energyPick">
+          <button type="button" class="e-step" data-l="1">1 MÍN</button>
+          <button type="button" class="e-step" data-l="2">2 BAJO</button>
+          <button type="button" class="e-step" data-l="3">3 MED</button>
+          <button type="button" class="e-step on" data-l="4">4 ALTO</button>
+          <button type="button" class="e-step" data-l="5">5 MÁX</button>
+        </div>
+      </div>
+      <button class="primary-cta" id="createTask">DESPACHAR ENCARGO</button>
+    </div>
+  </div>
+</div>
+
+<script src="./mock-data.js"></script>
+<script>
+const COLOR = { working:'#5ff2c8', waiting:'#ffc960', blocked:'#ff6b8a', resting:'#8c86b8', inactive:'#5d568a' };
+const LABEL = { working:'TRABAJANDO', waiting:'TE ESPERA', blocked:'BLOQUEADO', resting:'DESCANSO', inactive:'INACTIVO' };
+
+const agents = window.AGENT_CHAT_ADAPTER.buildAgents();
+
+let currentTab = 'active';
+let selectedId = window.AGENT_CHAT_ADAPTER.firstAgentId();
+
+function hashId(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619);}return Math.abs(h);}
+function spec(id){const h=hashId(id);return{sides:3+(h%4),rings:1+((h>>3)%3),dots:2+((h>>6)%5),rot:((h>>10)%60)*Math.PI/180};}
+function emblemSVG(id,color,size=28){
+  const s=spec(id),cx=20,cy=20;let rg='',dt='';const pts=[];
+  for(let r=0;r<s.rings;r++){rg+=`<circle cx="20" cy="20" r="${(16-r*3.2).toFixed(1)}" fill="none" stroke="${color}" stroke-opacity="${(0.35+r*0.22).toFixed(2)}" stroke-width="1"/>`;}
+  for(let i=0;i<s.sides;i++){const a=s.rot+i*Math.PI*2/s.sides-Math.PI/2;pts.push(`${(cx+Math.cos(a)*9.2).toFixed(1)},${(cy+Math.sin(a)*9.2).toFixed(1)}`);}
+  for(let i=0;i<s.dots;i++){const a=s.rot+i*Math.PI*2/s.dots;dt+=`<circle cx="${(cx+Math.cos(a)*16).toFixed(1)}" cy="${(cy+Math.sin(a)*16).toFixed(1)}" r="1.45" fill="${color}"/>`;}
+  return `<svg width="${size}" height="${size}" viewBox="0 0 40 40">${rg}<polygon points="${pts.join(' ')}" fill="${color}" fill-opacity="0.18" stroke="${color}" stroke-width="1.35"/>${dt}</svg>`;
+}
+function drawEmblem(ctx,id,x,y,r,color,alpha){
+  const s=spec(id);ctx.save();ctx.translate(x,y);ctx.globalAlpha=alpha;
+  ctx.beginPath();ctx.arc(0,0,r+2.5,0,Math.PI*2);ctx.fillStyle='rgba(8,6,22,0.84)';ctx.fill();
+  for(let i=0;i<s.rings;i++){ctx.beginPath();ctx.arc(0,0,r*(1-i*0.2),0,Math.PI*2);ctx.strokeStyle=color;ctx.globalAlpha=alpha*(0.35+i*0.22);ctx.lineWidth=1;ctx.stroke();}
+  ctx.globalAlpha=alpha;ctx.beginPath();
+  for(let i=0;i<s.sides;i++){const a=s.rot+i*Math.PI*2/s.sides-Math.PI/2;const px=Math.cos(a)*r*0.58,py=Math.sin(a)*r*0.58;i?ctx.lineTo(px,py):ctx.moveTo(px,py);}
+  ctx.closePath();ctx.fillStyle=color;ctx.globalAlpha=alpha*0.24;ctx.fill();ctx.globalAlpha=alpha;ctx.strokeStyle=color;ctx.lineWidth=1.25;ctx.stroke();
+  for(let i=0;i<s.dots;i++){const a=s.rot+i*Math.PI*2/s.dots;ctx.beginPath();ctx.arc(Math.cos(a)*r,Math.sin(a)*r,1.4,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();}
+  ctx.restore();
+}
+function energyBars(n,c){let s='<span class="energy-bars">';for(let i=1;i<=5;i++)s+=`<i style="${i<=n?'background:'+c:''}"></i>`;return s+'</span>';}
+function thumbSVG(idx){const c=idx%2?'#5ff2c8':'#ffc960';return `<svg viewBox="0 0 72 48" width="100%" height="100%"><rect width="72" height="48" fill="#120c32"/><path d="M0 36 Q20 18 38 28 T72 16" fill="none" stroke="${c}" stroke-width="1.5"/><circle cx="${24+idx*20}" cy="24" r="4" fill="${c}" fill-opacity="0.25" stroke="${c}"/></svg>`;}
+
+function renderDeck(){
+  const el=document.getElementById('deckContent');
+  if(currentTab==='active'){
+    const list=agents.filter(a=>['waiting','blocked','working'].includes(a.status));
+    const order={waiting:0,blocked:1,working:2};
+    list.sort((a,b)=>order[a.status]-order[b.status]);
+    el.innerHTML=list.map(a=>{
+      const c=COLOR[a.status];
+      const urg=a.status==='waiting'||a.status==='blocked';
+      return `<div class="agent-item ${urg?'urgent':''} ${a.id===selectedId?'selected':''}" style="--accent:${c}" onclick="pickAgent('${a.id}')">
+        ${emblemSVG(a.id,c,30)}
+        <div class="agent-main">
+          <div class="agent-row-top">
+            <div class="agent-name">${a.name}</div>
+            <span class="mono agent-status-pill">${LABEL[a.status]}</span>
+          </div>
+          <div class="agent-task">${a.task}</div>
+          <div class="agent-foot">
+            <span class="mono" style="font-size:8.5px;color:var(--text-secondary)">${a.model} · ENERGÍA ${a.energy}/5</span>
+            ${energyBars(a.energy,c)}
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+  } else if(currentTab==='resting'){
+    const list=agents.filter(a=>a.status==='resting');
+    el.innerHTML=list.map(a=>{
+      const c=COLOR[a.status];
+      return `<div class="agent-item ${a.id===selectedId?'selected':''}" style="--accent:${c}" onclick="pickAgent('${a.id}')">
+        ${emblemSVG(a.id,c,30)}
+        <div class="agent-main">
+          <div class="agent-row-top">
+            <div class="agent-name">${a.name} ${a.unread?'<span class="tab-dot"></span>':''}</div>
+            <span class="mono agent-status-pill">${a.unread?'SIN LEER':'LEÍDO'}</span>
+          </div>
+          <div class="agent-task">${a.task}</div>
+          <div class="agent-foot">
+            <span class="mono" style="font-size:8.5px;color:var(--text-secondary)">${a.model}</span>
+            ${energyBars(a.energy,c)}
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+  } else {
+    const groups=[
+      ['ANCLADOS',agents.filter(a=>a.pinned)],
+      ['NECESITAN ATENCIÓN',agents.filter(a=>!a.pinned&&(a.status==='waiting'||a.status==='blocked'))],
+      ['TRABAJANDO',agents.filter(a=>!a.pinned&&a.status==='working')],
+      ['TERMINADOS (24H)',agents.filter(a=>!a.pinned&&a.status==='resting')],
+      ['INACTIVOS',agents.filter(a=>!a.pinned&&a.status==='inactive')]
+    ];
+    el.innerHTML=`<div class="mono" style="font-size:8px;color:var(--text-secondary);margin-bottom:4px">TOCA UNA FILA PARA DESLIZAR ACCIONES · DOBLE TOCAR ABRE CHAT</div>`+
+    groups.filter(g=>g[1].length).map(([title,items])=>`
+      <div class="mono agenda-group-title">${title} (${items.length})</div>
+      ${items.map(a=>{
+        const c=COLOR[a.status];
+        return `<div class="swipe-wrap">
+          <div class="swipe-actions">
+            <button class="sw-btn pin" onclick="actPin('${a.id}')">${a.pinned?'QUITAR':'ANCLAR'}</button>
+            <button class="sw-btn ren" onclick="actRen('${a.id}')">RENOMBRAR</button>
+            <button class="sw-btn stp" onclick="actStop('${a.id}')">PARAR</button>
+          </div>
+          <div class="swipe-card" onclick="toggleSwipe(this)" ondblclick="pickAgent('${a.id}')">
+            ${emblemSVG(a.id,c,24)}
+            <div style="flex:1;min-width:0">
+              <div style="font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px">${a.name}${a.unread?'<span class="tab-dot"></span>':''}</div>
+              <div style="font-size:10px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${a.model.toUpperCase()} · ${a.task}</div>
+            </div>
+            <span class="mono" style="font-size:8px;color:var(--text-secondary)">⇄</span>
+          </div>
+        </div>`;
+      }).join('')}
+    `).join('');
+  }
+}
+
+function renderChat(){
+  const ag=agents.find(a=>a.id===selectedId)||agents[0];
+  const c=COLOR[ag.status];
+  const expanded=document.getElementById('shell').classList.contains('chat-expanded');
+  document.getElementById('chatHeadLeft').innerHTML=`
+    ${emblemSVG(ag.id,c,26)}
+    <div style="min-width:0">
+      <div class="chat-title">${ag.name}</div>
+      <div style="display:flex;align-items:center;gap:6px">
+        <span class="mono" style="font-size:8px;color:${c}">${LABEL[ag.status]}</span>
+        <span class="mono" style="font-size:8px;color:var(--text-secondary)">${ag.model}</span>
+        ${energyBars(ag.energy,c)}
+      </div>
+    </div>`;
+  document.getElementById('chatHeadBtns').innerHTML=`
+    ${ag.status==='working'?`<button class="mini-btn danger" onclick="interrupt('${ag.id}')">INTERRUMPIR</button>`:''}
+    <button class="mini-btn" onclick="toggleChatExpand()">${expanded?'REDUCIR ▼':'ABRIR ▲'}</button>`;
+
+  let html='';
+  if(ag.notice){
+    html+=`<div class="notice-banner" style="--accent:${c}">
+      <div class="mono" style="font-size:8px;color:${c};margin-bottom:3px">◆ ${ag.notice.tag}</div>
+      <div>${ag.notice.text}</div>
+      ${ag.notice.perm?`<button class="mini-btn" style="margin-top:6px;color:var(--st-working);border-color:rgba(95,242,200,0.45)" onclick="approvePerm('${ag.id}')">APROBAR PERMISO</button>`:''}
+    </div>`;
+  }
+  html+=ag.messages.map(m=>{
+    const tk=m.ticks==='sending'?'◔':m.ticks==='sent'?'✓':m.ticks==='delivered'?'✓✓':m.ticks==='read'?'✓✓':'';
+    const alb=m.album?`<div class="album-row">${m.album.map((l,i)=>`<div class="album-card" onclick="showToast('FOTO: ${l}')">${thumbSVG(i)}<span>${l}</span></div>`).join('')}</div>`:'';
+    return `<div class="msg ${m.from} ${m.queued?'queued':''}">
+      ${m.queued?'<div class="mono" style="font-size:7.5px;color:var(--st-waiting);margin-bottom:2px">EN COLA</div>':''}
+      <div>${m.text}</div>${alb}
+      <div class="msg-meta">
+        <button class="copy-link" onclick="copyTxt('${m.text.replace(/'/g,"\\'")}')">COPIAR</button>
+        <span>${m.time}</span>
+        ${tk?`<span class="ticks ${m.ticks==='read'?'read':''}">${tk}</span>`:''}
+      </div>
+    </div>`;
+  }).join('');
+  const feed=document.getElementById('chatFeed');
+  feed.innerHTML=html;
+  feed.scrollTop=feed.scrollHeight;
+  document.getElementById('chatInput').placeholder=ag.status==='working'?`Encolar para ${ag.name}…`:`Responder a ${ag.name}…`;
+}
+
+function render(){ renderDeck(); renderChat(); }
+
+function pickAgent(id){
+  selectedId=id;
+  const a=agents.find(x=>x.id===id);
+  if(a&&a.unread)a.unread=false;
+  render();
+}
+function toggleCondense(){
+  const sh=document.getElementById('shell');
+  sh.classList.remove('chat-expanded');
+  const on=sh.classList.toggle('condensed');
+  document.getElementById('condenseLabel').textContent=on?'ESFERA ▼':'EXPANDIR ▲';
+}
+function toggleChatExpand(){
+  const sh=document.getElementById('shell');
+  sh.classList.remove('condensed');
+  sh.classList.toggle('chat-expanded');
+  renderChat();
+}
+function toggleSwipe(card){
+  const was=card.classList.contains('open');
+  document.querySelectorAll('.swipe-card.open').forEach(c=>c.classList.remove('open'));
+  if(!was) card.classList.add('open');
+}
+function actPin(id){const a=agents.find(x=>x.id===id);a.pinned=!a.pinned;render();showToast(a.pinned?'ANCLADO':'DESANCLADO');}
+function actRen(id){const a=agents.find(x=>x.id===id);const n=prompt('Renombrar agente:',a.name);if(n&&n.trim()){a.name=n.trim();render();}}
+function actStop(id){const a=agents.find(x=>x.id===id);a.status='resting';a.notice=null;a.task='Parado desde Agenda';render();showToast('AGENTE DETENIDO');}
+function approvePerm(id){const a=agents.find(x=>x.id===id);a.status='working';a.notice=null;a.task='Publicando versión 2.4 en /srv/releases/v2.4';a.messages.push({from:'user',text:'Permiso aprobado.',time:'Ahora',ticks:'read'});render();showToast('PERMISO CONCEDIDO');}
+function interrupt(id){const a=agents.find(x=>x.id===id);a.status='waiting';a.notice={tag:'INTERRUMPIDO',text:'Pausado por el usuario.'};render();showToast('INTERRUMPIDO');}
+function copyTxt(t){if(navigator.clipboard)navigator.clipboard.writeText(t).catch(()=>{});showToast('COPIADO');}
+
+document.querySelectorAll('.seg-tab').forEach(btn=>{
+  btn.onclick=()=>{
+    document.querySelectorAll('.seg-tab').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    currentTab=btn.dataset.tab;
+    if(currentTab==='agenda') {
+      document.getElementById('shell').classList.add('condensed');
+      document.getElementById('condenseLabel').textContent='ESFERA ▼';
+    }
+    renderDeck();
+  };
+});
+
+document.getElementById('chatForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const inp=document.getElementById('chatInput');
+  const txt=inp.value.trim();if(!txt)return;
+  const ag=agents.find(a=>a.id===selectedId);
+  const msg={from:'user',text:txt,time:'Ahora',ticks:'sending',queued:ag.status==='working'};
+  ag.messages.push(msg);inp.value='';
+  if(ag.status==='waiting'){ag.status='working';ag.notice=null;ag.task='Ejecutando tu indicación';}
+  render();
+  setTimeout(()=>{msg.ticks='sent';renderChat();},300);
+  setTimeout(()=>{msg.ticks='delivered';renderChat();},700);
+  setTimeout(()=>{msg.ticks='read';renderChat();},1200);
+});
+
+document.getElementById('openRec').onclick=()=>document.getElementById('recOverlay').classList.add('open');
+function closeRec(){document.getElementById('recOverlay').classList.remove('open');}
+document.querySelectorAll('#classPick .chip').forEach(b=>b.onclick=()=>{document.querySelectorAll('#classPick .chip').forEach(x=>x.classList.remove('on'));b.classList.add('on');});
+document.querySelectorAll('#energyPick .e-step').forEach(b=>b.onclick=()=>{document.querySelectorAll('#energyPick .e-step').forEach(x=>x.classList.remove('on'));b.classList.add('on');});
+document.getElementById('createTask').onclick=()=>{
+  const name=document.getElementById('recSubject').value.trim()||'Nuevo encargo';
+  const body=document.getElementById('recBody').value.trim();
+  const model=document.querySelector('#classPick .on')?.dataset.v||'Core';
+  const energy=Number(document.querySelector('#energyPick .on')?.dataset.l||4);
+  const id=name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+agents.length;
+  agents.push({id,name,status:'working',pinned:false,model,energy,task:body,angle:Math.random()*6.2,speed:0.33,messages:[{from:'user',text:body,time:'Ahora',ticks:'read'}]});
+  closeRec();pickAgent(id);showToast('ENCARGO EN ÓRBITA');
+};
+
+let tt;function showToast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2000);}
+
+/* Sphere + Parallax Compression Canvas */
+const canvas=document.getElementById('orbitalCanvas'),ctx=canvas.getContext('2d');
+const N=1000,gA=Math.PI*(3-Math.sqrt(5)),pts=[];
+for(let i=0;i<N;i++){const y=1-(i/(N-1))*2,r=Math.sqrt(Math.max(0,1-y*y)),th=gA*i;pts.push({x:Math.cos(th)*r,y,z:Math.sin(th)*r});}
+let hits=[];
+canvas.addEventListener('click',e=>{
+  const r=canvas.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;
+  for(const h of hits){if(Math.hypot(mx-h.x,my-h.y)<=h.r+8){pickAgent(h.id);return;}}
+});
+
+function proj(a,rx,ry,tilt,cx,cy){
+  const lx=Math.cos(a)*rx,ly=Math.sin(a)*ry,cT=Math.cos(tilt),sT=Math.sin(tilt);
+  return{x:cx+lx*cT-ly*sT,y:cy+lx*sT+ly*cT,z:Math.sin(a)};
+}
+
+let lt=performance.now();
+function loop(now){
+  const dt=Math.min(0.05,(now-lt)/1000);lt=now;const t=now/1000;
+  const dpr=Math.min(window.devicePixelRatio||1,2);
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);}
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,w,h);
+
+  const openRatio=Math.max(0,Math.min(1,(h-76)/(365-76)));
+  const cx=w*0.5,cy=h*0.52;
+  const breath=1+0.025*Math.sin(t*1.2);
+  const sphereR=(26+68*openRatio)*breath;
+
+  const aura=ctx.createRadialGradient(cx,cy,sphereR*0.2,cx,cy,sphereR*1.75);
+  aura.addColorStop(0,'rgba(128,104,255,0.25)');aura.addColorStop(0.5,'rgba(64,104,255,0.12)');aura.addColorStop(1,'rgba(5,4,15,0)');
+  ctx.fillStyle=aura;ctx.beginPath();ctx.arc(cx,cy,sphereR*1.75,0,Math.PI*2);ctx.fill();
+
+  const aRx=168*openRatio,aRy=56*openRatio,rRx=192*openRatio,rRy=78*openRatio;
+  if(openRatio>0.2){
+    ctx.save();ctx.translate(cx,cy);ctx.rotate(0.1);ctx.beginPath();ctx.setLineDash([3,6]);ctx.ellipse(0,0,rRx,rRy,0,0,Math.PI*2);ctx.strokeStyle=`rgba(140,134,184,${(0.24*openRatio).toFixed(2)})`;ctx.stroke();ctx.restore();
+    ctx.save();ctx.translate(cx,cy);ctx.rotate(-0.18);ctx.beginPath();ctx.ellipse(0,0,aRx,aRy,0,0,Math.PI*2);ctx.strokeStyle=`rgba(162,155,214,${(0.2*openRatio).toFixed(2)})`;ctx.stroke();ctx.restore();
+  }
+
+  const orb=[];
+  for(const ag of agents){
+    if(ag.status==='inactive')continue;
+    ag.angle=(ag.angle+ag.speed*dt)%(Math.PI*2);
+    if(openRatio>0.25){
+      const isR=ag.status==='resting';
+      const p=isR?proj(ag.angle,rRx,rRy,0.1,cx,cy):proj(ag.angle,aRx,aRy,-0.18,cx,cy);
+      orb.push({ag,isR,...p});
+    }
+  }
+  hits=[];
+  function drawO(o){
+    const {ag,isR,x,y,z}=o,c=COLOR[ag.status],back=z<0;
+    const al=(isR?(back?0.26:0.62):(back?0.34:0.98))*openRatio;
+    const rad=(isR?10:13.5)*(back?0.8:0.94+z*0.14);
+    if(ag.status==='working'){
+      for(let s=1;s<=16;s++){
+        const tp=proj(ag.angle-s*0.04,aRx,aRy,-0.18,cx,cy);
+        ctx.beginPath();ctx.arc(tp.x,tp.y,(1-s/16)*3,0,Math.PI*2);ctx.fillStyle=c;ctx.globalAlpha=(1-s/16)*0.42*al;ctx.fill();
+      }ctx.globalAlpha=1;
+    }
+    if(ag.status==='waiting'||ag.status==='blocked'){
+      for(let r=0;r<2;r++){const ph=(t*0.85+r*0.5)%1;ctx.beginPath();ctx.arc(x,y,rad+ph*23,0,Math.PI*2);ctx.strokeStyle=c;ctx.globalAlpha=(1-ph)*0.65*al;ctx.lineWidth=1.4;ctx.stroke();}
+      ctx.globalAlpha=1;
+    }
+    drawEmblem(ctx,ag.id,x,y,rad,c,al);
+    if(ag.unread){ctx.beginPath();ctx.arc(x+rad*0.85,y-rad*0.85,3.2,0,Math.PI*2);ctx.fillStyle='#ffc960';ctx.globalAlpha=openRatio;ctx.fill();ctx.globalAlpha=1;}
+    ctx.save();ctx.globalAlpha=al;ctx.font=`500 ${isR?9.5:10.5}px "Space Grotesk",sans-serif`;ctx.fillStyle=ag.id===selectedId?'#ece9ff':'#cfc9f5';ctx.textAlign='center';ctx.fillText(ag.name,x,y+rad+13);ctx.restore();
+    hits.push({id:ag.id,x,y,r:rad+4});
+  }
+
+  orb.filter(o=>o.z<0).forEach(drawO);
+  const ry=t*0.21,rx=0.28,cY=Math.cos(ry),sY=Math.sin(ry),cX=Math.cos(rx),sX=Math.sin(rx);
+  for(let i=0;i<N;i++){
+    const p=pts[i];
+    const x1=p.x*cY-p.z*sY,z1=p.x*sY+p.z*cY;
+    const y2=p.y*cX-z1*sX,z2=p.y*sX+z1*cX;
+    const d=(z2+1)*0.5;
+    ctx.fillStyle=`rgba(${140+Math.round(d*96)},${135+Math.round(d*98)},255,${(0.12+d*0.78).toFixed(2)})`;
+    ctx.beginPath();ctx.arc(cx+x1*sphereR,cy+y2*sphereR,0.45+d*(0.7+0.8*openRatio),0,Math.PI*2);ctx.fill();
+  }
+  orb.filter(o=>o.z>=0).forEach(drawO);
+  requestAnimationFrame(loop);
+}
+render();
+requestAnimationFrame(loop);
+window.AGENT_CHAT_ADAPTER.applyUsageToDOM();
+</script>
+</body>
+</html>

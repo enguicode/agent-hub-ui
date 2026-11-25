@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Agent Hub — 23 · Mensajería Nativa (Inbox + Historias)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0b0e14;
+    --surface: #131822;
+    --surface-hi: #1b2230;
+    --ink: #f4f7fb;
+    --sub: #8894aa;
+    --line: rgba(255, 255, 255, 0.08);
+    --brand: #5b6cff;
+    --working: #25d39a;
+    --waiting: #f5b027;
+    --blocked: #ff5574;
+    --resting: #7e8aa0;
+    --blue: #58b8ff;
+    --sans: 'Inter', system-ui, -apple-system, sans-serif;
+    --mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    min-height: 100%; background: #05070a; color: var(--ink); font-family: var(--sans);
+    display: flex; align-items: center; justify-content: center; padding: 12px 0;
+  }
+  .shell {
+    position: relative; width: 412px; height: 915px; flex-shrink: 0; overflow: hidden;
+    background: var(--bg); border-radius: 38px; border: 1px solid rgba(255,255,255,0.12);
+    box-shadow: 0 40px 110px rgba(0,0,0,0.88); display: flex; flex-direction: column;
+  }
+  @media (max-width: 440px) {
+    html, body { height: 100%; padding: 0; overflow: hidden; }
+    .shell { width: 100vw; height: 100dvh; border-radius: 0; border: none; }
+  }
+  .mono { font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.09em; font-size: 9px; }
+
+  /* Native iOS-style Large Header */
+  .nav-header {
+    padding: 18px 18px 10px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
+  }
+  .nav-title { font-size: 28px; font-weight: 700; letter-spacing: -0.03em; }
+  .plus-circle {
+    width: 36px; height: 36px; border-radius: 50%; border: none;
+    background: var(--brand); color: #fff; font-size: 22px; font-weight: 400;
+    display: grid; place-items: center; cursor: pointer;
+    box-shadow: 0 6px 18px rgba(91, 108, 255, 0.42);
+  }
+
+  /* Slim Usage Bar beneath Header */
+  .uso-strip {
+    margin: 0 18px 12px; padding: 8px 12px; border-radius: 14px; background: var(--surface);
+    border: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; flex-shrink: 0;
+  }
+  .u-item { flex: 1; cursor: pointer; }
+  .u-row { display: flex; justify-content: space-between; font-size: 8.5px; color: var(--sub); margin-bottom: 4px; }
+  .u-row strong { color: var(--ink); }
+  .u-track { height: 4px; border-radius: 99px; background: rgba(255,255,255,0.08); overflow: hidden; }
+  .u-track i { display: block; height: 100%; background: var(--working); border-radius: 99px; }
+  .u-track.w i { background: var(--waiting); }
+
+  /* Live Status Story Rings */
+  .stories-row {
+    display: flex; gap: 13px; padding: 2px 18px 14px; overflow-x: auto; scrollbar-width: none;
+    border-bottom: 1px solid var(--line); flex-shrink: 0;
+  }
+  .stories-row::-webkit-scrollbar { display: none; }
+  .story {
+    flex: 0 0 auto; width: 62px; display: flex; flex-direction: column; align-items: center; gap: 5px;
+    cursor: pointer; background: none; border: none; color: var(--ink);
+  }
+  .ring-box {
+    position: relative; width: 56px; height: 56px; border-radius: 50%; padding: 3px;
+    background: conic-gradient(var(--accent) var(--pct, 100%), rgba(255,255,255,0.12) 0);
+    display: grid; place-items: center;
+  }
+  .ring-box.pulse { box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 45%, transparent); }
+  .ring-inner {
+    width: 100%; height: 100%; border-radius: 50%; background: var(--surface);
+    display: grid; place-items: center;
+  }
+  .ring-badge {
+    position: absolute; bottom: -1px; right: -1px; width: 17px; height: 17px; border-radius: 50%;
+    background: var(--accent); color: #0b0e14; font-family: var(--mono); font-size: 9px; font-weight: 700;
+    display: grid; place-items: center; border: 2px solid var(--bg);
+  }
+  .story-lbl { font-size: 11px; color: var(--sub); width: 100%; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .story.urgent .story-lbl { color: var(--ink); font-weight: 600; }
+
+  /* Scrollable Native Inbox Feed (Inline Urgent + All 5 Agenda Sections!) */
+  .inbox-scroll {
+    flex: 1; min-height: 0; overflow-y: auto; padding: 12px 16px 20px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .sec-lbl { color: var(--sub); font-size: 9px; margin: 6px 0 2px 2px; display: flex; justify-content: space-between; }
+
+  /* Inline Actionable Urgent Inbox Cards */
+  .inline-urgent {
+    padding: 13px; border-radius: 20px;
+    background: linear-gradient(155deg, color-mix(in srgb, var(--accent) 13%, var(--surface)), var(--surface));
+    border: 1px solid color-mix(in srgb, var(--accent) 42%, var(--line));
+    display: flex; flex-direction: column; gap: 9px;
+  }
+  .iu-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; }
+  .iu-id { display: flex; align-items: center; gap: 9px; }
+  .iu-name { font-size: 15px; font-weight: 700; }
+  .iu-q { font-size: 13.5px; line-height: 1.4; color: var(--ink); cursor: pointer; }
+  .iu-inline-reply { display: flex; gap: 6px; }
+  .iu-in {
+    flex: 1; height: 36px; border-radius: 12px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--ink); padding: 0 11px; font-family: var(--sans); font-size: 12.5px; outline: none;
+  }
+  .iu-btn {
+    height: 36px; padding: 0 13px; border-radius: 12px; border: none;
+    background: var(--accent); color: #0b0e14; font-family: var(--mono); font-weight: 700; font-size: 9px; cursor: pointer;
+  }
+
+  /* Native Swipeable Chat List Rows */
+  .sw-wrap { position: relative; overflow: hidden; border-radius: 16px; }
+  .sw-bg { position: absolute; inset: 0 0 0 auto; display: flex; z-index: 1; }
+  .sw-btn { border: none; padding: 0 12px; font-family: var(--mono); font-size: 8px; color: #fff; cursor: pointer; }
+  .sw-btn.pin { background: var(--brand); }
+  .sw-btn.ren { background: var(--waiting); color: #0b0e14; }
+  .sw-btn.stp { background: var(--blocked); }
+  .chat-row {
+    position: relative; z-index: 2; display: flex; align-items: center; gap: 11px;
+    padding: 11px 12px; background: var(--surface); border-radius: 16px;
+    transition: transform 0.2s ease; cursor: pointer;
+  }
+  .chat-row.open { transform: translateX(-186px); }
+  .cr-mid { flex: 1; min-width: 0; }
+  .cr-top { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+  .cr-name { font-size: 14.5px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+  .cr-time { font-size: 10px; color: var(--sub); }
+  .cr-preview { font-size: 12px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+  .unread-badge { width: 8px; height: 8px; border-radius: 50%; background: var(--waiting); flex-shrink: 0; }
+  .sw-hint { background: none; border: none; color: var(--sub); font-size: 12px; padding: 4px; cursor: pointer; }
+
+  /* Full-Screen Native Chat Screen (Slide-In from Right) */
+  .chat-view {
+    position: absolute; inset: 0; z-index: 40; background: var(--bg);
+    display: flex; flex-direction: column;
+    transform: translateX(100%); transition: transform 0.28s cubic-bezier(0.22,1,0.36,1);
+  }
+  .chat-view.open { transform: translateX(0); }
+  .cv-head {
+    padding: 15px 14px 11px; background: var(--surface); border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .cv-back { background: none; border: none; color: var(--brand); font-size: 14px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 2px; }
+  .cv-feed { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .bubble { max-width: 86%; padding: 10px 13px; border-radius: 20px; font-size: 14px; line-height: 1.42; }
+  .bubble.agent { align-self: flex-start; background: var(--surface-hi); border-bottom-left-radius: 5px; }
+  .bubble.user { align-self: flex-end; background: var(--brand); color: #fff; border-bottom-right-radius: 5px; }
+  .bubble.queued { border: 1.5px dashed var(--waiting); background: rgba(245,176,39,0.12); color: var(--ink); }
+  .bfoot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; font-family: var(--mono); font-size: 7.8px; opacity: 0.72; }
+  .cp { background: none; border: none; color: inherit; font: inherit; cursor: pointer; }
+  .ticks.read { color: #9ad4ff; opacity: 1; }
+  .album { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .aphoto { height: 78px; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255,255,255,0.16); position: relative; cursor: pointer; }
+  .aphoto span { position: absolute; bottom: 5px; left: 7px; font-family: var(--mono); font-size: 7.5px; background: rgba(0,0,0,0.65); padding: 2px 5px; border-radius: 4px; }
+  .cv-form { padding: 10px 12px 16px; background: var(--surface); border-top: 1px solid var(--line); display: flex; gap: 8px; }
+  .cv-in { flex: 1; height: 42px; border-radius: 21px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 0 15px; font-family: var(--sans); font-size: 14px; outline: none; }
+  .cv-send { width: 42px; height: 42px; border-radius: 50%; border: none; background: var(--brand); color: #fff; font-size: 18px; cursor: pointer; display: grid; place-items: center; }
+  .stop-btn { padding: 5px 10px; border-radius: 999px; border: 1px solid var(--blocked); background: rgba(255,85,116,0.14); color: var(--blocked); font-family: var(--mono); font-size: 8px; cursor: pointer; }
+  .energy-dots { display: inline-flex; gap: 2.5px; }
+  .energy-dots i { width: 5px; height: 5px; border-radius: 50%; background: rgba(255,255,255,0.18); display: block; }
+
+  /* Reception Modal */
+  .overlay { position: absolute; inset: 0; z-index: 55; background: rgba(5,7,10,0.82); backdrop-filter: blur(14px); display: none; flex-direction: column; justify-content: flex-end; padding: 12px; }
+  .overlay.open { display: flex; }
+  .modal { background: var(--surface); border: 1px solid rgba(255,255,255,0.12); border-radius: 26px; padding: 18px; max-height: 86%; overflow-y: auto; display: flex; flex-direction: column; gap: 11px; }
+  .flbl { display: block; color: var(--sub); font-size: 8.5px; margin-bottom: 4px; }
+  .fin, .fta { width: 100%; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 10px 12px; font-family: var(--sans); font-size: 13.5px; outline: none; }
+  .fta { min-height: 62px; resize: none; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ch { padding: 6px 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--sub); font-family: var(--mono); font-size: 8.5px; cursor: pointer; }
+  .ch.on { background: var(--brand); color: #fff; border-color: var(--brand); }
+  .e5 { display: grid; grid-template-columns: repeat(5,1fr); gap: 5px; }
+  .e5 button { padding: 8px 2px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--sub); font-family: var(--mono); font-size: 8.5px; cursor: pointer; }
+  .e5 button.on { background: var(--waiting); color: #0b0e14; border-color: var(--waiting); font-weight: 700; }
+  .toast { position: absolute; top: 58px; left: 50%; transform: translateX(-50%); z-index: 80; padding: 7px 14px; border-radius: 999px; background: var(--ink); color: #0b0e14; font-family: var(--mono); font-weight: 600; font-size: 8.5px; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="toast mono" id="toast"></div>
+
+  <!-- Screen 1: Native Messaging Inbox -->
+  <header class="nav-header">
+    <h1 class="nav-title">Agent Hub</h1>
+    <button class="plus-circle" onclick="openOv('recOv')" aria-label="Nuevo encargo">+</button>
+  </header>
+
+  <div class="uso-strip">
+    <div class="u-item" onclick="showToast('VENTANA 5H: 38% · REINICIO 19:20')">
+      <div class="mono u-row"><span>5H · 19:20</span><strong>38%</strong></div>
+      <div class="u-track"><i style="width:38%"></i></div>
+    </div>
+    <div class="u-item" onclick="showToast('SEMANA: 61% · REINICIO LUN 09:00')">
+      <div class="mono u-row"><span>SEMANA · LUN</span><strong>61%</strong></div>
+      <div class="u-track w"><i style="width:61%"></i></div>
+    </div>
+  </div>
+
+  <!-- Live Status Rings ("En vivo") -->
+  <section class="stories-row" id="storiesRow"></section>
+
+  <!-- Scrollable Inbox with Inline Urgent Replies + All 5 Agenda Sections -->
+  <main class="inbox-scroll" id="inboxFeed"></main>
+
+  <!-- Screen 2: Full-Screen Native Chat View -->
+  <section class="chat-view" id="chatView">
+    <div class="cv-head" id="cvHead"></div>
+    <div class="cv-feed" id="cvFeed"></div>
+    <form class="cv-form" id="chatForm">
+      <input class="cv-in" id="chatInput" placeholder="Mensaje…" autocomplete="off">
+      <button class="cv-send" type="submit" aria-label="Enviar">↑</button>
+    </form>
+  </section>
+
+  <!-- Reception Modal -->
+  <div class="overlay" id="recOv">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><div class="mono" style="color:var(--brand)">RECEPCIÓN</div><div style="font-size:19px;font-weight:700">Nuevo encargo</div></div>
+        <button class="ch" onclick="closeOv('recOv')">✕</button>
+      </div>
+      <div><label class="mono flbl">ASUNTO</label><input class="fin" id="rSub" value="Preparar despliegue staging"></div>
+      <div><label class="mono flbl">MENSAJE INICIAL</label><textarea class="fta" id="rTxt">Compilar rama release, correr smoke tests y dejar URL lista para QA.</textarea></div>
+      <div><label class="mono flbl">FOTOS Y EQUIPO</label>
+        <div class="chips">
+          <button type="button" class="ch on" onclick="this.classList.toggle('on')">📷 checklist.png</button>
+          <button type="button" class="ch on" onclick="this.classList.toggle('on')">DEPLOY</button>
+          <button type="button" class="ch on" onclick="this.classList.toggle('on')">GIT</button>
+          <button type="button" class="ch" onclick="this.classList.toggle('on')">BACKEND</button>
+        </div>
+      </div>
+      <div><label class="mono flbl">CLASE</label>
+        <div class="chips" id="clsP">
+          <button type="button" class="ch" data-v="Apex">APEX</button>
+          <button type="button" class="ch on" data-v="Core">CORE</button>
+          <button type="button" class="ch" data-v="Pulse">PULSE</button>
+          <button type="button" class="ch" data-v="Spark">SPARK</button>
+        </div>
+      </div>
+      <div><label class="mono flbl">ENERGÍA (5 NIVELES)</label>
+        <div class="e5" id="engP">
+          <button type="button" data-l="1">1</button>
+          <button type="button" data-l="2">2</button>
+          <button type="button" data-l="3">3</button>
+          <button type="button" class="on" data-l="4">4</button>
+          <button type="button" data-l="5">5</button>
+        </div>
+      </div>
+      <button class="iu-btn" style="height:44px;width:100%;background:var(--brand);color:#fff;font-size:11px" id="rLaunch">ENVIAR ENCARGO</button>
+    </div>
+  </div>
+</div>
+
+<script src="./mock-data.js"></script>
+<script>
+const C={working:'#25d39a',waiting:'#f5b027',blocked:'#ff5574',resting:'#7e8aa0',inactive:'#556075'};
+const L={working:'TRABAJANDO',waiting:'TE ESPERA',blocked:'BLOQUEADO',resting:'DESCANSO',inactive:'INACTIVO'};
+const agents = window.AGENT_CHAT_ADAPTER.buildAgents();
+let activeChatId=window.AGENT_CHAT_ADAPTER.firstAgentId();
+
+function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return Math.abs(h);}
+function spec(id){const h=hash(id);return{sides:3+(h%4),rings:1+((h>>3)%3),dots:2+((h>>6)%5),rot:((h>>10)%60)*Math.PI/180};}
+function svgE(id,col,sz=28){
+  const s=spec(id);let rg='',dt='';const pts=[];
+  for(let r=0;r<s.rings;r++)rg+=`<circle cx="20" cy="20" r="${(16-r*3.2).toFixed(1)}" fill="none" stroke="${col}" stroke-opacity="${(0.35+r*0.22).toFixed(2)}" stroke-width="1.1"/>`;
+  for(let i=0;i<s.sides;i++){const a=s.rot+i*Math.PI*2/s.sides-Math.PI/2;pts.push(`${(20+Math.cos(a)*9.2).toFixed(1)},${(20+Math.sin(a)*9.2).toFixed(1)}`);}
+  for(let i=0;i<s.dots;i++){const a=s.rot+i*Math.PI*2/s.dots;dt+=`<circle cx="${(20+Math.cos(a)*16).toFixed(1)}" cy="${(20+Math.sin(a)*16).toFixed(1)}" r="1.45" fill="${col}"/>`;}
+  return `<svg width="${sz}" height="${sz}" viewBox="0 0 40 40">${rg}<polygon points="${pts.join(' ')}" fill="${col}" fill-opacity="0.2" stroke="${col}" stroke-width="1.35"/>${dt}</svg>`;
+}
+function dotsHTML(n,col){let o='<span class="energy-dots">';for(let i=1;i<=5;i++)o+=`<i style="${i<=n?'background:'+col:''}"></i>`;return o+'</span>';}
+function photoSVG(i){const c=i%2?'#25d39a':'#f5b027';return `<svg viewBox="0 0 140 80" width="100%" height="100%"><rect width="140" height="80" fill="#182030"/><path d="M0 60 Q36 22 72 44 T140 18" fill="none" stroke="${c}" stroke-width="2"/><circle cx="${44+i*48}" cy="38" r="7" fill="${c}" fill-opacity="0.28" stroke="${c}"/></svg>`;}
+
+function render(){
+  // Status Story Rings
+  const storyList=agents.filter(a=>a.status!=='inactive');
+  document.getElementById('storiesRow').innerHTML=storyList.map(a=>{
+    const col=C[a.status];
+    const urg=a.status==='waiting'||a.status==='blocked';
+    const badge=a.status==='waiting'?'?':a.status==='blocked'?'!':a.unread?'1':'';
+    return `<button class="story ${urg?'urgent':''}" onclick="openChat('${a.id}')">
+      <div class="ring-box ${urg?'pulse':''}" style="--accent:${col};--pct:${a.pct}%">
+        <div class="ring-inner">${svgE(a.id,col,28)}</div>
+        ${badge?`<span class="ring-badge" style="--accent:${a.unread?'#f5b027':col}">${badge}</span>`:''}
+      </div>
+      <span class="story-lbl">${a.name.split(' ')[0]}</span>
+    </button>`;
+  }).join('');
+
+  // Inbox Feed: Inline Actionable Urgent + Full 5-Section Agenda List
+  const urg=agents.filter(a=>a.status==='waiting'||a.status==='blocked');
+  let html='';
+  if(urg.length){
+    html+=`<div class="mono sec-lbl"><span style="color:var(--waiting)">TE NECESITAN AHORA (${urg.length})</span><span>RESPONDE AQUÍ MISMO</span></div>`;
+    html+=urg.map(a=>{
+      const col=C[a.status];
+      return `<article class="inline-urgent" style="--accent:${col}">
+        <div class="iu-top" onclick="openChat('${a.id}')">
+          <div class="iu-id">
+            ${svgE(a.id,col,28)}
+            <div>
+              <div class="iu-name">${a.name}</div>
+              <div class="mono" style="font-size:8px;color:${col}">${L[a.status]} · ${a.model} · ${a.energy}/5</div>
+            </div>
+          </div>
+          <span class="mono" style="font-size:8px;color:var(--sub)">${a.time} ›</span>
+        </div>
+        <div class="iu-q" onclick="openChat('${a.id}')">${a.notice.text}</div>
+        ${a.notice.perm
+          ? `<button class="iu-btn" style="width:100%;background:var(--working)" onclick="approvePerm('${a.id}')">CONCEDER PERMISO SIN ABRIR CHAT ✓</button>`
+          : `<form class="iu-inline-reply" onsubmit="inlineReply(event,'${a.id}')"><input class="iu-in" id="in-${a.id}" placeholder="Respuesta rápida…" autocomplete="off"><button class="iu-btn" type="submit">ENVIAR</button></form>`}
+      </article>`;
+    }).join('');
+  }
+
+  const sections=[
+    ['ANCLADOS',agents.filter(a=>a.pinned)],
+    ['TRABAJANDO',agents.filter(a=>!a.pinned&&a.status==='working')],
+    ['DESCANSO · 24H',agents.filter(a=>!a.pinned&&a.status==='resting')],
+    ['INACTIVOS',agents.filter(a=>!a.pinned&&a.status==='inactive')]
+  ];
+  html+=sections.filter(s=>s[1].length).map(([lbl,items])=>`
+    <div class="mono sec-lbl"><span>${lbl} (${items.length})</span><span>⇄ ACCIONES</span></div>
+    ${items.map(a=>{
+      const col=C[a.status];
+      return `<div class="sw-wrap">
+        <div class="sw-bg">
+          <button class="sw-btn pin" onclick="actPin('${a.id}')">${a.pinned?'QUITAR':'ANCLAR'}</button>
+          <button class="sw-btn ren" onclick="actRen('${a.id}')">RENOMBRAR</button>
+          <button class="sw-btn stp" onclick="actStop('${a.id}')">PARAR</button>
+        </div>
+        <div class="chat-row" onclick="openChat('${a.id}')">
+          ${svgE(a.id,col,32)}
+          <div class="cr-mid">
+            <div class="cr-top">
+              <div class="cr-name">${a.name}${a.unread?'<span class="unread-badge"></span>':''}</div>
+              <span class="cr-time">${a.time}</span>
+            </div>
+            <div class="cr-preview"><span style="color:${col};font-weight:600">${a.model}</span> · ${a.task}</div>
+          </div>
+          <button class="sw-hint" title="Acciones" onclick="event.stopPropagation();toggleSw(this.parentElement)">⋯</button>
+        </div>
+      </div>`;
+    }).join('')}
+  `).join('');
+
+  document.getElementById('inboxFeed').innerHTML=html;
+  renderChat();
+}
+
+function renderChat(){
+  const ag=agents.find(a=>a.id===activeChatId)||agents[0];
+  const col=C[ag.status];
+  document.getElementById('cvHead').innerHTML=`
+    <button class="cv-back" onclick="closeChat()">‹ Agent Hub</button>
+    <div style="display:flex;align-items:center;gap:8px;min-width:0">
+      ${svgE(ag.id,col,26)}
+      <div style="min-width:0">
+        <div style="font-size:14.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${ag.name}</div>
+        <div style="display:flex;align-items:center;gap:6px">
+          <span class="mono" style="font-size:7.8px;color:${col}">${ag.model}</span>
+          ${dotsHTML(ag.energy,col)}
+        </div>
+      </div>
+    </div>
+    ${ag.status==='working'?`<button class="stop-btn" onclick="interruptAg('${ag.id}')">PARAR</button>`:`<span class="mono" style="font-size:8px;color:${col}">${L[ag.status]}</span>`}`;
+
+  let html='';
+  if(ag.notice){
+    html+=`<div style="padding:11px 13px;border-radius:16px;background:color-mix(in srgb,${col} 12%,var(--surface));border:1px solid color-mix(in srgb,${col} 45%,transparent)">
+      <div class="mono" style="font-size:8px;color:${col}">◆ ${ag.notice.tag}</div>
+      <div style="font-size:14px;margin-top:4px;line-height:1.38">${ag.notice.text}</div>
+      ${ag.notice.perm?`<button class="iu-btn" style="margin-top:8px;background:var(--working)" onclick="approvePerm('${ag.id}')">CONCEDER PERMISO ✓</button>`:''}
+    </div>`;
+  }
+  html+=ag.messages.map(m=>{
+    const tk=m.ticks==='sending'?'◔':m.ticks==='sent'?'✓':m.ticks==='delivered'?'✓✓':m.ticks==='read'?'✓✓':'';
+    const alb=m.album?`<div class="album">${m.album.map((l,i)=>`<div class="aphoto" onclick="showToast('ÁLBUM: ${l}')">${photoSVG(i)}<span>${l}</span></div>`).join('')}</div>`:'';
+    return `<div class="bubble ${m.from} ${m.queued?'queued':''}">
+      ${m.queued?'<div class="mono" style="font-size:7.5px;color:var(--waiting);margin-bottom:3px">EN COLA MIENTRAS TRABAJA</div>':''}
+      <div>${m.text}</div>${alb}
+      <div class="bfoot">
+        <button class="cp" onclick="copyTxt('${m.text.replace(/'/g,"\\'")}')">COPIAR</button>
+        <span>${m.time}</span>
+        ${tk?`<span class="ticks ${m.ticks==='read'?'read':''}">${tk}</span>`:''}
+      </div>
+    </div>`;
+  }).join('');
+  const feed=document.getElementById('cvFeed');
+  feed.innerHTML=html;feed.scrollTop=feed.scrollHeight;
+  document.getElementById('chatInput').placeholder=ag.status==='working'?`Encolar para ${ag.name}…`:`Responder a ${ag.name}…`;
+}
+
+function inlineReply(ev,id){
+  ev.preventDefault();
+  const inp=document.getElementById('in-'+id),txt=inp.value.trim();if(!txt)return;
+  const a=agents.find(x=>x.id===id);
+  a.status='working';a.notice=null;a.task='Ejecutando: '+txt;a.time='Ahora';
+  a.messages.push({from:'user',text:txt,time:'Ahora',ticks:'read'});
+  showToast(`ENVIADO A ${a.name.toUpperCase()} ✓`);
+  render();
+}
+function openChat(id){activeChatId=id;const a=agents.find(x=>x.id===id);if(a&&a.unread)a.unread=false;render();document.getElementById('chatView').classList.add('open');}
+function closeChat(){document.getElementById('chatView').classList.remove('open');}
+function approvePerm(id){const a=agents.find(x=>x.id===id);a.status='working';a.notice=null;a.task='Publicando paquete final en /srv/releases/v2.4';a.time='Ahora';a.messages.push({from:'user',text:'Permiso concedido.',time:'Ahora',ticks:'read'});render();showToast('PERMISO CONCEDIDO');}
+function interruptAg(id){const a=agents.find(x=>x.id===id);a.status='waiting';a.notice={tag:'INTERRUMPIDO',text:'Ejecución pausada en punto seguro.'};render();showToast('INTERRUMPIDO');}
+function toggleSw(el){const w=el.classList.contains('open');document.querySelectorAll('.chat-row.open').forEach(r=>r.classList.remove('open'));if(!w)el.classList.add('open');}
+function actPin(id){const a=agents.find(x=>x.id===id);a.pinned=!a.pinned;render();}
+function actRen(id){const a=agents.find(x=>x.id===id);const n=prompt('Renombrar:',a.name);if(n&&n.trim()){a.name=n.trim();render();}}
+function actStop(id){const a=agents.find(x=>x.id===id);a.status='resting';a.notice=null;a.task='Parado desde lista';render();}
+function copyTxt(t){if(navigator.clipboard)navigator.clipboard.writeText(t).catch(()=>{});showToast('COPIADO');}
+function openOv(id){document.getElementById(id).classList.add('open');}
+function closeOv(id){document.getElementById(id).classList.remove('open');}
+
+document.getElementById('chatForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const inp=document.getElementById('chatInput'),txt=inp.value.trim();if(!txt)return;
+  const ag=agents.find(a=>a.id===activeChatId);
+  const msg={from:'user',text:txt,time:'Ahora',ticks:'sending',queued:ag.status==='working'};
+  ag.messages.push(msg);inp.value='';
+  if(ag.status==='waiting'){ag.status='working';ag.notice=null;ag.task='Ejecutando tu respuesta';}
+  render();
+  setTimeout(()=>{msg.ticks='sent';renderChat();},300);
+  setTimeout(()=>{msg.ticks='delivered';renderChat();},700);
+  setTimeout(()=>{msg.ticks='read';renderChat();},1200);
+});
+document.querySelectorAll('#clsP .ch').forEach(b=>b.onclick=()=>{document.querySelectorAll('#clsP .ch').forEach(x=>x.classList.remove('on'));b.classList.add('on');});
+document.querySelectorAll('#engP button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#engP button').forEach(x=>x.classList.remove('on'));b.classList.add('on');});
+document.getElementById('rLaunch').onclick=()=>{
+  const name=document.getElementById('rSub').value.trim()||'Nuevo encargo';
+  const txt=document.getElementById('rTxt').value.trim();
+  const model=document.querySelector('#clsP .on')?.dataset.v||'Core';
+  const energy=Number(document.querySelector('#engP .on')?.dataset.l||4);
+  const id=name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+agents.length;
+  agents.push({id,name,status:'working',pinned:false,model,energy,pct:20,time:'Ahora',task:txt,messages:[{from:'user',text:txt,time:'Ahora',ticks:'read'}]});
+  closeOv('recOv');openChat(id);showToast('ENCARGO ENVIADO');
+};
+let tt;function showToast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2000);}
+
+render();
+window.AGENT_CHAT_ADAPTER.applyUsageToDOM();
+</script>
+</body>
+</html>
