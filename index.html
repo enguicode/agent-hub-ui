@@ -41,7 +41,12 @@
   @media (max-width: 860px) {
     html, body { overflow: auto; height: auto; }
     .app { height: auto; grid-template-columns: 1fr; overflow: visible; }
+    /* phone: the prototypes are phone-sized, so tapping opens them full screen instead of the preview stage */
+    .sidebar { height: auto; border-right: none; }
+    .stage, .desk-only { display: none; }
+    .mob-only { display: inline; }
   }
+  @media (min-width: 861px) { .mob-only { display: none; } }
 
   /* Left Catalog Sidebar */
   .sidebar {
@@ -201,7 +206,7 @@
         <div class="mono" style="color:var(--mint)">AGENT HUB UI · CATÁLOGO COMPLETO</div>
         <h1>Las 33 propuestas UI</h1>
       </div>
-      <p>Datos centralizados en <strong>mock-data.js</strong> (formato API real). Usa <strong>← →</strong> para navegar.</p>
+      <p>Datos centralizados en <strong>mock-data.js</strong> (formato API real). <span class="desk-only">Usa <strong>← →</strong> para navegar.</span><span class="mob-only">Toca una para abrirla a pantalla completa; vuelve con «atrás».</span></p>
       <div class="filter-pills" id="filterPills">
         <button class="f-btn active" data-g="all">TODAS (33)</button>
         <button class="f-btn" data-g="fav26">★ 26+</button>
@@ -318,7 +323,10 @@ function renderList() {
   document.getElementById('openDirect').href = cur.file;
 }
 
+const isPhone = matchMedia('(max-width: 860px)');
+
 function selectFile(file) {
+  if (isPhone.matches) { location.href = file; return; }
   activeFile = file;
   document.getElementById('frame').src = file;
   renderList();
